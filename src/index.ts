@@ -332,7 +332,34 @@ async function verifyTokenAgainstBackend(
 
 
 async function startHttp(): Promise<void> {
-  const { MCPServer, oauthProxy, getRequestContext } = await import("mcp-use/server");
+  // mcp-use and hono power HTTP mode only, and the published npm package no
+  // longer bundles or installs them (stdio, the npx path, has zero runtime deps
+  // — see scripts/bundle.mjs). The Docker/self-host image provides them. If they
+  // are missing here, say so plainly instead of surfacing a raw MODULE_NOT_FOUND.
+  let httpServer: typeof import("mcp-use/server");
+  let bodyLimit: typeof import("hono/body-limit").bodyLimit;
+  try {
+    // Load both HTTP-only deps here so a missing EITHER one yields the friendly
+    // message below, not a raw MODULE_NOT_FOUND from a later import.
+    [httpServer, { bodyLimit }] = await Promise.all([
+      import("mcp-use/server"),
+      import("hono/body-limit"),
+    ]);
+  } catch (e) {
+    if (e instanceof Error && (e as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND") {
+      console.error(
+        "HTTP mode requires the 'mcp-use' and 'hono' packages, which the npm " +
+          "package does not install (the stdio/npx path ships with no runtime " +
+          "dependencies). Run HTTP mode from the Docker image, or install " +
+          "agentphone-mcp together with both packages in one project so they " +
+          "resolve from the same node_modules (npm install agentphone-mcp " +
+          "mcp-use@1.34.8 hono@4.12.34, then run it from there rather than via npx)."
+      );
+      process.exit(1);
+    }
+    throw e;
+  }
+  const { MCPServer, oauthProxy, getRequestContext } = httpServer;
 
   // Preserve header presence: malformed credentials must never be treated as
   // an anonymous request and replaced with the server's credential. null means
@@ -441,7 +468,7 @@ async function startHttp(): Promise<void> {
   // Reject an oversized request body before it is parsed, so a malformed payload
   // can't force the JSON parser / validator to allocate unbounded memory on the
   // HTTP transport (tasks#193). mcp-use's server exposes the underlying hono app.
-  const { bodyLimit } = await import("hono/body-limit");
+  // bodyLimit is loaded (and guarded) at the top of startHttp.
   server.app.use(
     "/mcp",
     bodyLimit({
