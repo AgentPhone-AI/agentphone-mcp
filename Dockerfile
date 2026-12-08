@@ -4,6 +4,7 @@ COPY package*.json .npmrc ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY src/ src/
+COPY scripts/ scripts/
 RUN npm run build
 
 FROM node:20-slim

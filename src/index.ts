@@ -337,8 +337,14 @@ async function startHttp(): Promise<void> {
   // — see scripts/bundle.mjs). The Docker/self-host image provides them. If they
   // are missing here, say so plainly instead of surfacing a raw MODULE_NOT_FOUND.
   let httpServer: typeof import("mcp-use/server");
+  let bodyLimit: typeof import("hono/body-limit").bodyLimit;
   try {
-    httpServer = await import("mcp-use/server");
+    // Load both HTTP-only deps here so a missing EITHER one yields the friendly
+    // message below, not a raw MODULE_NOT_FOUND from a later import.
+    [httpServer, { bodyLimit }] = await Promise.all([
+      import("mcp-use/server"),
+      import("hono/body-limit"),
+    ]);
   } catch (e) {
     if (e instanceof Error && (e as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND") {
       console.error(
@@ -460,7 +466,7 @@ async function startHttp(): Promise<void> {
   // Reject an oversized request body before it is parsed, so a malformed payload
   // can't force the JSON parser / validator to allocate unbounded memory on the
   // HTTP transport (tasks#193). mcp-use's server exposes the underlying hono app.
-  const { bodyLimit } = await import("hono/body-limit");
+  // bodyLimit is loaded (and guarded) at the top of startHttp.
   server.app.use(
     "/mcp",
     bodyLimit({
