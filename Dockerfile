@@ -11,11 +11,12 @@ FROM node:20-slim
 WORKDIR /app
 COPY package*.json .npmrc ./
 # The published package declares zero runtime dependencies (the stdio bin is a
-# self-contained bundle), so `npm ci --omit=dev` would install nothing and HTTP
-# mode could not import mcp-use/hono. The HTTP server needs them, so carry the
-# builder's node_modules (where `npm ci` already resolved the full tree) instead
-# of reinstalling. Keeps the hosted/self-host HTTP image working unchanged.
-COPY --from=builder /app/node_modules/ node_modules/
+# self-contained bundle). HTTP mode needs only mcp-use + hono (plus their
+# transitive deps) at runtime, so install just those two — pinned to match
+# devDependencies — rather than carrying the builder's full node_modules, which
+# would drag build-only devDeps (typescript, esbuild, tsx) into the image. The
+# overrides in package.json still apply.
+RUN npm install --no-save mcp-use@1.34.8 hono@4.12.34
 COPY --from=builder /app/dist/ dist/
 EXPOSE 3000
 # Force HTTP mode: the image is a self-hosted HTTP server. (Hosted platforms

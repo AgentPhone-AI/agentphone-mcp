@@ -350,8 +350,10 @@ async function startHttp(): Promise<void> {
       console.error(
         "HTTP mode requires the 'mcp-use' and 'hono' packages, which the npm " +
           "package does not install (the stdio/npx path ships with no runtime " +
-          "dependencies). Run HTTP mode from the Docker image, or install them " +
-          "first: npm install mcp-use@1.34.8 hono@4.12.34"
+          "dependencies). Run HTTP mode from the Docker image, or install " +
+          "agentphone-mcp together with both packages in one project so they " +
+          "resolve from the same node_modules (npm install agentphone-mcp " +
+          "mcp-use@1.34.8 hono@4.12.34, then run it from there rather than via npx)."
       );
       process.exit(1);
     }
