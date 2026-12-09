@@ -331,8 +331,30 @@ async function verifyTokenAgainstBackend(
 }
 
 
+// The HTTP transport's dependencies (mcp-use, hono) are optional peers, not
+// dependencies: `npx agentphone-mcp` for stdio must not install them (AGE-254).
+// The Docker image installs them; anyone else self-hosting must add them.
+async function importHttpDependency<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch (err: any) {
+    if (err?.code === "ERR_MODULE_NOT_FOUND" && /'(mcp-use|hono)['/]/.test(String(err?.message))) {
+      throw new Error(
+        "HTTP mode needs the optional packages mcp-use and hono. Install them next to " +
+          "agentphone-mcp (npm install agentphone-mcp mcp-use hono) or use the Docker image. " +
+          "Local MCP clients should use stdio: unset PORT or pass --stdio.",
+        { cause: err }
+      );
+    }
+    throw err;
+  }
+}
+
 async function startHttp(): Promise<void> {
-  const { MCPServer, oauthProxy, getRequestContext } = await import("mcp-use/server");
+  const { MCPServer, oauthProxy, getRequestContext } = await importHttpDependency(
+    () => import("mcp-use/server")
+  );
+  const { bodyLimit } = await importHttpDependency(() => import("hono/body-limit"));
 
   // Preserve header presence: malformed credentials must never be treated as
   // an anonymous request and replaced with the server's credential. null means
@@ -441,7 +463,6 @@ async function startHttp(): Promise<void> {
   // Reject an oversized request body before it is parsed, so a malformed payload
   // can't force the JSON parser / validator to allocate unbounded memory on the
   // HTTP transport (tasks#193). mcp-use's server exposes the underlying hono app.
-  const { bodyLimit } = await import("hono/body-limit");
   server.app.use(
     "/mcp",
     bodyLimit({

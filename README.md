@@ -60,8 +60,12 @@ Runs locally via `npx` — works with Cursor, Claude Desktop, Windsurf, and Clau
 Run your own HTTP MCP endpoint:
 
 ```bash
-PORT=3000 npx agentphone-mcp --http
+PORT=3000 npx -p agentphone-mcp -p mcp-use -p hono agentphone-mcp --http
 ```
+
+The HTTP transport's packages (`mcp-use`, `hono`) are optional peers, so the
+plain `npx agentphone-mcp` used by local clients doesn't install them. Install
+them alongside (as above) or use the Docker image.
 
 Then connect to `http://localhost:3000/mcp` and configure your MCP client to send
 `Authorization: Bearer <your AgentPhone API key>` with each request. A server-side
@@ -88,7 +92,9 @@ Once configured, just ask your AI agent things like:
 
 ## Transport & hosting
 
-The server ships two transports from one entry point (`node dist/index.js`):
+The server ships two transports from one entry point. `dist/cli.js` (the npm
+`bin`) is an esbuild bundle with no runtime dependencies so `npx` starts fast;
+`dist/index.js` is the same code compiled by `tsc`, which the Docker image runs:
 
 - **stdio** (default): bare `npm start` / `npx agentphone-mcp` runs the standard
   MCP stdio transport for local clients, using `AGENTPHONE_API_KEY`.

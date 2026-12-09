@@ -7,8 +7,8 @@
  * Sources checked:
  *   - package.json "version"
  *   - server.json "version" and packages[].version (MCP registry manifest)
- *   - the built handshake version in dist/index.js (derived from package.json;
- *     this guards against a stale build being published)
+ *   - the built handshake version in dist/index.js and dist/cli.js (derived
+ *     from package.json; this guards against a stale build being published)
  *
  * Run it in CI and from prepublishOnly. It reads the built output, so run it
  * after `npm run build`.
@@ -49,23 +49,27 @@ if (server) {
 // Built handshake version: the string the server reports over MCP. It is derived
 // from package.json at runtime, so the build must (a) still derive it that way and
 // (b) not reintroduce a hardcoded version literal that could drift.
-let built;
-try {
-  built = readFileSync(join(root, "dist/index.js"), "utf8");
-} catch {
-  problems.push("dist/index.js not found — run `npm run build` before this check");
-}
-// Check with `!== undefined` so an empty dist/index.js (falsy, but present) still
-// fails rather than silently skipping provenance validation.
-if (built !== undefined) {
-  if (!/createRequire\(import\.meta\.url\)\(["']\.\.\/package\.json["']\)/.test(built)) {
-    problems.push("dist/index.js no longer derives VERSION from package.json (possible hardcoded version)");
+// Check both builds: dist/index.js (tsc, Docker) and dist/cli.js (the bundled
+// npm bin that `npx agentphone-mcp` runs).
+for (const file of ["dist/index.js", "dist/cli.js"]) {
+  let built;
+  try {
+    built = readFileSync(join(root, file), "utf8");
+  } catch {
+    problems.push(`${file} not found — run \`npm run build\` before this check`);
   }
-  // Guard against a reintroduced literal like `VERSION = "0.9.0"` that would
-  // bypass the single-source-of-truth derivation above.
-  const hardcoded = built.match(/\bVERSION\s*=\s*["'`]\d+\.\d+\.\d+[^"'`]*["'`]/);
-  if (hardcoded) {
-    problems.push(`dist/index.js assigns a hardcoded version (${hardcoded[0]}); VERSION must come from package.json`);
+  // Check with `!== undefined` so an empty file (falsy, but present) still
+  // fails rather than silently skipping provenance validation.
+  if (built !== undefined) {
+    if (!/createRequire\(import\.meta\.url\)\(["']\.\.\/package\.json["']\)/.test(built)) {
+      problems.push(`${file} no longer derives VERSION from package.json (possible hardcoded version)`);
+    }
+    // Guard against a reintroduced literal like `VERSION = "0.9.0"` that would
+    // bypass the single-source-of-truth derivation above.
+    const hardcoded = built.match(/\bVERSION\s*=\s*["'`]\d+\.\d+\.\d+[^"'`]*["'`]/);
+    if (hardcoded) {
+      problems.push(`${file} assigns a hardcoded version (${hardcoded[0]}); VERSION must come from package.json`);
+    }
   }
 }
 

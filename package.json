@@ -1,18 +1,18 @@
 {
   "name": "agentphone-mcp",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "mcpName": "io.github.AgentPhone-AI/agentphone",
   "description": "MCP server for AgentPhone — give AI agents phone numbers, SMS, and voice calls",
   "type": "module",
   "bin": {
-    "agentphone-mcp": "dist/index.js"
+    "agentphone-mcp": "dist/cli.js"
   },
-  "main": "./dist/index.js",
+  "main": "./dist/cli.js",
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/bundle.mjs",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "test": "npm run build && node --test test/*.test.mjs",
@@ -47,12 +47,17 @@
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.0",
-    "@wakeshift/sdk": "^0.12.0",
+  "peerDependencies": {
     "hono": "4.12.34",
-    "mcp-use": "1.34.8",
-    "zod": "^4.6.6"
+    "mcp-use": "1.34.8"
+  },
+  "peerDependenciesMeta": {
+    "hono": {
+      "optional": true
+    },
+    "mcp-use": {
+      "optional": true
+    }
   },
   "overrides": {
     "@hono/node-server": "1.19.15",
@@ -63,8 +68,14 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "@types/node": "^22.0.0",
+    "@wakeshift/sdk": "^0.12.0",
+    "esbuild": "0.28.1",
+    "hono": "4.12.34",
+    "mcp-use": "1.34.8",
     "tsx": "^4.23.12",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "zod": "^4.6.6"
   }
 }

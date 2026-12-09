@@ -22,3 +22,33 @@ jobs:
       - run: npm test
       - run: npm run check:release
       - run: npm run smoke:pack
+
+  # The hosted server runs from the Docker image, which installs the HTTP
+  # dependencies the npm package no longer ships (AGE-254). Build it and check
+  # the handshake and tool surface over HTTP.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: docker build -t agentphone-mcp:ci .
+      - run: |
+          docker run -d --name mcp -p 3000:3000 \
+            -e PORT=3000 -e MCP_URL=http://localhost:3000 \
+            -e NODE_ENV=production -e MCP_USE_ANONYMIZED_TELEMETRY=false \
+            agentphone-mcp:ci
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/mcp.json && exit 0
+            sleep 1
+          done
+          docker logs mcp
+          exit 1
+      - run: npm run canary
+        env:
+          MCP_CANARY_URL: http://localhost:3000/mcp
+      - if: failure()
+        run: docker logs mcp
