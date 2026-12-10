@@ -63,6 +63,32 @@ function ok(text: string, structuredContent?: Record<string, unknown>): ToolResu
     : { content: [{ type: "text", text }] };
 }
 
+// 404 hints are picked from the most specific resource segment in the path, so a
+// bad number id inside /agents/{id}/numbers/{number_id} points at list_numbers
+// instead of list_agents. Order here is irrelevant; the position in the path decides.
+const NOT_FOUND_HINTS: ReadonlyArray<readonly [string, string]> = [
+  ["/messages", " Use get_messages for that conversation to check message IDs."],
+  ["/sub-accounts", " Use list_sub_accounts to see valid sub-account IDs."],
+  ["/calls/", " Use list_calls to see recent call IDs."],
+  ["/conversations/", " Use list_conversations to see valid conversation IDs."],
+  ["/numbers/", " Use list_numbers to see valid number IDs."],
+  ["/agents/", " Use list_agents to see valid agent IDs."],
+  ["/webhook", " Use get_webhook to check whether a webhook is configured."],
+];
+
+export function notFoundHint(path: string): string {
+  let bestIndex = -1;
+  let hint = "";
+  for (const [segment, segmentHint] of NOT_FOUND_HINTS) {
+    const index = path.lastIndexOf(segment);
+    if (index > bestIndex) {
+      bestIndex = index;
+      hint = segmentHint;
+    }
+  }
+  return hint;
+}
+
 function err(error: unknown): ToolResult {
   if (error instanceof ApiError) {
     const base = error.detail;
@@ -84,16 +110,7 @@ function err(error: unknown): ToolResult {
         hint = " The supplied credential was rejected. Check the bearer token (HTTP) or AGENTPHONE_API_KEY (stdio).";
         break;
       case 404:
-        if (error.path.includes("/agents/"))
-          hint = " Use list_agents to see valid agent IDs.";
-        else if (error.path.includes("/numbers/"))
-          hint = " Use list_numbers to see valid number IDs.";
-        else if (error.path.includes("/calls/"))
-          hint = " Use list_calls to see recent call IDs.";
-        else if (error.path.includes("/conversations/"))
-          hint = " Use list_conversations to see valid conversation IDs.";
-        else if (error.path.includes("/webhook"))
-          hint = " Use get_webhook to check whether a webhook is configured.";
+        hint = notFoundHint(error.path);
         break;
       case 429:
         hint = error.retryAfter
