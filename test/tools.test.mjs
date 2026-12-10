@@ -271,6 +271,18 @@ test("get_webhook surfaces the subscribed events", async () => {
   assert.deepEqual(result.structuredContent.events, WEBHOOK.events);
 });
 
+test("a 404 updating an agent webhook points to set_webhook, not list_agents", async () => {
+  const h = harness({
+    updateAgentWebhook: async () => {
+      throw new ApiError(404, "PATCH", "/v1/agents/agt_1/webhook", "Not found");
+    },
+  });
+  const result = await h.call("update_webhook", { agent_id: "agt_1", events: ["agent.message"] });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /set_webhook/);
+  assert.doesNotMatch(result.content[0].text, /list_agents/);
+});
+
 test("each message or sender field independently prevents a reaction API call", async (t) => {
   const conflicts = { to_number: "+14155551234", body: "hello", media_url: "https://example.com/a.png", media_urls: ["https://example.com/a.png"], reply_to_message_id: "msg_2", send_style: "love", agent_id: "agt_1", number_id: "num_1", from_number: "+14155550000" };
   for (const [name, value] of Object.entries(conflicts)) {
