@@ -271,16 +271,30 @@ test("get_webhook surfaces the subscribed events", async () => {
   assert.deepEqual(result.structuredContent.events, WEBHOOK.events);
 });
 
-test("a 404 updating an agent webhook points to set_webhook, not list_agents", async () => {
-  const h = harness({
+test("a 404 from update_webhook points to set_webhook, and names list_agents only for agent scope", async () => {
+  // Project scope: a 404 can only mean no webhook exists, so just set_webhook.
+  const project = harness({
+    updateWebhook: async () => {
+      throw new ApiError(404, "PATCH", "/v1/webhooks", "Not found");
+    },
+  });
+  const p = await project.call("update_webhook", { events: ["agent.message"] });
+  assert.equal(p.isError, true);
+  assert.match(p.content[0].text, /set_webhook/);
+  assert.doesNotMatch(p.content[0].text, /list_agents/);
+  // The generic "check whether a webhook is configured" hint must not leak through.
+  assert.doesNotMatch(p.content[0].text, /check whether a webhook is configured/);
+
+  // Agent scope: a 404 is either no webhook or a bad agent_id, so name both.
+  const agent = harness({
     updateAgentWebhook: async () => {
       throw new ApiError(404, "PATCH", "/v1/agents/agt_1/webhook", "Not found");
     },
   });
-  const result = await h.call("update_webhook", { agent_id: "agt_1", events: ["agent.message"] });
-  assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /set_webhook/);
-  assert.doesNotMatch(result.content[0].text, /list_agents/);
+  const a = await agent.call("update_webhook", { agent_id: "agt_1", events: ["agent.message"] });
+  assert.equal(a.isError, true);
+  assert.match(a.content[0].text, /set_webhook/);
+  assert.match(a.content[0].text, /list_agents/);
 });
 
 test("each message or sender field independently prevents a reaction API call", async (t) => {
