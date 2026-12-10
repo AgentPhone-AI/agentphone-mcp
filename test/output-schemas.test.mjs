@@ -35,6 +35,7 @@ function makeStub(overrides = {}) {
   return {
     listNumbers: async () => ({ data: [num], hasMore: false, total: 1 }),
     buyNumber: async () => num,
+    releaseNumber: async () => ({ success: true, phoneNumber: "+14155550123", status: "released" }),
     getMessages: async () => ({ data: [msg], hasMore: false }),
     sendMessage: async () => ({ id: "m1", status: "sent", channel: "sms", from_number: "+1415", to_number: "+1310", media_urls: [], reply_to_message_id: null, reply_parent_unresolved: null }),
     sendReaction: async () => ({ id: "r1", reaction_type: "love", message_id: "m1", channel: "imessage" }),
@@ -103,6 +104,7 @@ const ARGS = {
   list_sub_accounts: {},
   list_numbers: {},
   buy_number: { confirm: true },
+  release_number: { number_id: "num_1", confirm: true },
   send_message: { agent_id: "agt_1", to_number: "+14155550123", body: "hi", confirm: true },
   check_capabilities: { phone_number: "+14155550123" },
   check_readiness: { number_id: "num_1" },
@@ -678,7 +680,7 @@ test("create_agent and update_agent forward prompt/greeting/voicemail unchanged 
 
 test("registered tools and OUTPUT_SCHEMAS are the same set (no drift)", () => {
   const registered = new Set(harness(makeStub()).names());
-  assert.equal(registered.size, 33);
+  assert.equal(registered.size, 34);
   for (const name of registered) assert.ok(OUTPUT_SCHEMAS[name], `tool ${name} has no output schema`);
   for (const name of Object.keys(OUTPUT_SCHEMAS)) assert.ok(registered.has(name), `output schema ${name} has no tool`);
 });

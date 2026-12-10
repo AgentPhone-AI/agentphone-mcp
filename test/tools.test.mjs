@@ -717,3 +717,27 @@ test("get_call omits end/failure/recording lines when absent", async () => {
   assert.doesNotMatch(r.content[0].text, /Failure reason/);
   assert.doesNotMatch(r.content[0].text, /Recording/);
 });
+
+// ---------------------------------------------------------------------------
+// #66 — release_number wraps api.releaseNumber() behind confirm=true
+// ---------------------------------------------------------------------------
+
+test("release_number previews without calling API when confirm is omitted or false", async () => {
+  const h = harness({ releaseNumber: async () => ({ success: true, phoneNumber: "+14155550123", status: "released" }) });
+  const r = await h.call("release_number", { number_id: "num_1" });
+  assert.equal(r.isError, undefined);
+  assert.equal(r.structuredContent.confirmationRequired, true);
+  assert.match(r.content[0].text, /confirm=true/);
+  assert.deepEqual(h.calls, [], "no API call must be made until confirm=true");
+});
+
+test("release_number calls api.releaseNumber when confirm=true", async () => {
+  const h = harness({ releaseNumber: async () => ({ success: true, phoneNumber: "+14155550123", status: "released" }) });
+  const r = await h.call("release_number", { number_id: "num_1", confirm: true });
+  assert.equal(r.isError, undefined);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].name, "releaseNumber");
+  assert.deepEqual(h.calls[0].args, ["num_1"]);
+  assert.equal(r.structuredContent.success, true);
+  assert.equal(r.structuredContent.status, "released");
+});

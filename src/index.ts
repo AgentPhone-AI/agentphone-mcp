@@ -177,6 +177,7 @@ const TOOL_META: Record<string, ToolMeta> = {
   list_sub_accounts: { title: "List Sub-accounts", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   list_numbers: { title: "List Phone Numbers", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   buy_number: { title: "Buy Phone Number", readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+  release_number: { title: "Release Phone Number", readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   send_message: { title: "Send Message", readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   get_messages: { title: "Get Messages", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   watch_messages: { title: "Watch for Messages", readOnlyHint: false, destructiveHint: false, openWorldHint: false },

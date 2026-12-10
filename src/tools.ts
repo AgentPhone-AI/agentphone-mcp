@@ -626,6 +626,43 @@ export function registerTools(
     }
   );
 
+  server.tool(
+    "release_number",
+    "Permanently release a purchased phone number from your account so it stops incurring recurring charges. " +
+      "Requires confirm=true to actually go through; when false, returns a preview and releases nothing.",
+    {
+      number_id: z
+        .string()
+        .min(1)
+        .describe("ID of the phone number to release (from list_numbers)."),
+      confirm: z
+        .boolean()
+        .default(false)
+        .describe("Must be true to release the number. When false, no number is released."),
+    },
+    { readOnlyHint: false, destructiveHint: true, openWorldHint: true, idempotentHint: false },
+    async ({ number_id, confirm }) => {
+      if (!confirm) {
+        return ok(
+          `This will permanently release phone number ${number_id} from your account and stop its recurring billing. ` +
+            `Confirm with the user, then call release_number again with the SAME arguments plus confirm=true: ` +
+            `number_id="${number_id}", confirm=true`,
+          { confirmationRequired: true }
+        );
+      }
+
+      try {
+        const result = await api.releaseNumber(number_id);
+        return ok(
+          `Released number ${result.phoneNumber} (status: ${result.status})\n\n${JSON.stringify(result, null, 2)}`,
+          result
+        );
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
+
   // ============================================================
   // SMS / Messages
   // ============================================================

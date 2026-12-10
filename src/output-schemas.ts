@@ -262,6 +262,19 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
     .passthrough()
     .describe("The purchased phone number, or a confirmation-required notice when confirm was false."),
 
+  release_number: z
+    .object({
+      success: z.boolean().optional().describe("Whether the release succeeded."),
+      phoneNumber: z.string().optional().describe("The released phone number."),
+      status: z.string().optional().describe("Updated status of the released number."),
+      confirmationRequired: z
+        .boolean()
+        .optional()
+        .describe("True when the call only previewed the release; re-call with confirm=true to release."),
+    })
+    .passthrough()
+    .describe("Confirmation of the released phone number, or a confirmation-required notice when confirm was false."),
+
   send_message: z
     .object({
       id: z.string().optional().describe("The sent message's ID (or the reaction's ID); absent on a confirmation preview."),
