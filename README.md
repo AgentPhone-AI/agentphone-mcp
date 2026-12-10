@@ -237,6 +237,7 @@ Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With
 |------|-------------|
 | `get_webhook` | Get webhook configuration |
 | `set_webhook` | Set a webhook URL for inbound messages and call events |
+| `update_webhook` | Change which events are delivered (or context limit / timeout) without rotating the secret |
 | `delete_webhook` | Remove a webhook |
 | `test_webhook` | Send a test event to verify your webhook works. Pass `agent_id` to choose the payload agent (required for 2+ agents) |
 | `list_webhook_deliveries` | View delivery history for debugging |
