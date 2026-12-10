@@ -92,7 +92,12 @@ function err(error: unknown): ToolResult {
         hint = " The supplied credential was rejected. Check the bearer token (HTTP) or AGENTPHONE_API_KEY (stdio).";
         break;
       case 404:
-        if (error.path.includes("/agents/"))
+        // Check /webhook before /agents/: an agent webhook path contains both,
+        // and a 404 there means the webhook is missing, not the agent ID — so the
+        // hint must point at set_webhook, not list_agents.
+        if (error.path.includes("/webhook"))
+          hint = " No webhook is configured here. Use set_webhook to create one, or get_webhook to check the current configuration.";
+        else if (error.path.includes("/agents/"))
           hint = " Use list_agents to see valid agent IDs.";
         else if (error.path.includes("/numbers/"))
           hint = " Use list_numbers to see valid number IDs.";
@@ -100,8 +105,6 @@ function err(error: unknown): ToolResult {
           hint = " Use list_calls to see recent call IDs.";
         else if (error.path.includes("/conversations/"))
           hint = " Use list_conversations to see valid conversation IDs.";
-        else if (error.path.includes("/webhook"))
-          hint = " Use get_webhook to check whether a webhook is configured.";
         break;
       case 429:
         hint = error.retryAfter
