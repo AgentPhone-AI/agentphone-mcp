@@ -124,6 +124,7 @@ const webhookFields = {
   secret: z.string().optional().describe("Always masked; the signing secret is never returned by a tool. Retrieve it from the AgentPhone dashboard."),
   status: z.string().optional().describe("Webhook status, e.g. active."),
   contextLimit: z.number().optional().describe("Recent messages included with each event as context."),
+  events: z.array(z.string()).optional().describe("Event types delivered to this webhook. Empty means only live voice-call turns are delivered."),
   createdAt: z.string().optional().describe("When the webhook was configured (ISO 8601)."),
 };
 
@@ -529,6 +530,8 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
     .describe("The webhook configuration (signing secret always masked; retrieve it from the dashboard)."),
 
   set_webhook: z.object(webhookFields).passthrough().describe("The saved webhook (signing secret always masked; retrieve it from the dashboard)."),
+
+  update_webhook: z.object(webhookFields).passthrough().describe("The updated webhook (signing secret always masked; retrieve it from the dashboard)."),
 
   delete_webhook: z
     .object({ success: z.boolean().describe("Whether the delete succeeded.") })
