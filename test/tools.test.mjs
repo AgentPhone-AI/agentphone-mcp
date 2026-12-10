@@ -51,6 +51,7 @@ const WEBHOOK = {
   secret: SECRET,
   status: "active",
   contextLimit: 10,
+  events: ["agent.message", "agent.call_started"],
   createdAt: "2026-10-01T00:00:00Z",
 };
 
@@ -206,7 +207,8 @@ test("the signing secret never appears in webhook tool output, for both tools an
         assert.notEqual(result.structuredContent.secret, SECRET);
         assert.equal(response.secret, SECRET, "the API response is left unchanged");
         assert.ok(h.calls.every((c) => c.name === method));
-        const expected = tool === "get_webhook" ? (agent ? [agent] : []) : [...(agent ? [agent] : []), WEBHOOK.url, 5, 8];
+        // set_webhook passes events as a trailing arg (undefined when not supplied).
+        const expected = tool === "get_webhook" ? (agent ? [agent] : []) : [...(agent ? [agent] : []), WEBHOOK.url, 5, 8, undefined];
         assert.deepEqual(h.calls[0].args, expected);
       });
     }
@@ -218,6 +220,81 @@ test("missing webhook configurations and empty secrets remain usable", async () 
   assert.equal((await h.call("get_webhook", {})).content[0].text, "No webhook configured.");
   assert.match((await h.call("get_webhook", { agent_id: "agt_1" })).content[0].text, /No agent-specific webhook/);
   assert.notEqual((await h.call("set_webhook", { url: WEBHOOK.url })).isError, true);
+});
+
+test("set_webhook forwards the chosen events to the API and reports them", async () => {
+  const events = ["agent.message", "number.released"];
+  const h = harness({ setWebhook: async () => ({ ...WEBHOOK, events }) });
+  const result = await h.call("set_webhook", { url: WEBHOOK.url, events });
+  assert.notEqual(result.isError, true);
+  // events is the 4th positional arg: (url, contextLimit, timeout, events)
+  assert.deepEqual(h.calls[0].args, [WEBHOOK.url, undefined, undefined, events]);
+  assert.deepEqual(result.structuredContent.events, events);
+  assert.match(result.content[0].text, /Events: agent\.message, number\.released/);
+});
+
+test("set_webhook passes an empty events list through as-is, not as 'omitted'", async () => {
+  const h = harness({ setAgentWebhook: async () => ({ ...WEBHOOK, events: [] }) });
+  const result = await h.call("set_webhook", { url: WEBHOOK.url, agent_id: "agt_1", events: [] });
+  assert.deepEqual(h.calls[0].args, ["agt_1", WEBHOOK.url, undefined, undefined, []]);
+  assert.match(result.content[0].text, /Events: \(none; live voice-call turns only\)/);
+});
+
+test("update_webhook PATCHes only the fields given and never rotates the secret", async () => {
+  const h = harness({ updateWebhook: async () => ({ ...WEBHOOK, events: ["agent.message"] }) });
+  const result = await h.call("update_webhook", { events: ["agent.message"] });
+  assert.notEqual(result.isError, true);
+  // Project-level PATCH takes a single params object; omitted fields are undefined.
+  assert.deepEqual(h.calls[0].args, [{ events: ["agent.message"], contextLimit: undefined, timeout: undefined }]);
+  assert.equal(result.content[0].text.includes(SECRET), false);
+  assert.notEqual(result.structuredContent.secret, SECRET);
+});
+
+test("update_webhook scopes to an agent and forwards context_limit/timeout", async () => {
+  const h = harness({ updateAgentWebhook: async () => ({ ...WEBHOOK }) });
+  await h.call("update_webhook", { agent_id: "agt_1", context_limit: 3, timeout: 9 });
+  assert.equal(h.calls[0].name, "updateAgentWebhook");
+  assert.deepEqual(h.calls[0].args, ["agt_1", { events: undefined, contextLimit: 3, timeout: 9 }]);
+});
+
+test("update_webhook rejects a call that would change nothing", async () => {
+  const h = harness({ updateWebhook: async () => WEBHOOK });
+  const result = await h.call("update_webhook", {});
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /at least one of events, context_limit, or timeout/);
+  assert.deepEqual(h.calls, []);
+});
+
+test("get_webhook surfaces the subscribed events", async () => {
+  const h = harness({ getWebhook: async () => ({ ...WEBHOOK }) });
+  const result = await h.call("get_webhook", {});
+  assert.deepEqual(result.structuredContent.events, WEBHOOK.events);
+});
+
+test("a 404 from update_webhook points to set_webhook, and names list_agents only for agent scope", async () => {
+  // Project scope: a 404 can only mean no webhook exists, so just set_webhook.
+  const project = harness({
+    updateWebhook: async () => {
+      throw new ApiError(404, "PATCH", "/v1/webhooks", "Not found");
+    },
+  });
+  const p = await project.call("update_webhook", { events: ["agent.message"] });
+  assert.equal(p.isError, true);
+  assert.match(p.content[0].text, /set_webhook/);
+  assert.doesNotMatch(p.content[0].text, /list_agents/);
+  // The generic "check whether a webhook is configured" hint must not leak through.
+  assert.doesNotMatch(p.content[0].text, /check whether a webhook is configured/);
+
+  // Agent scope: a 404 is either no webhook or a bad agent_id, so name both.
+  const agent = harness({
+    updateAgentWebhook: async () => {
+      throw new ApiError(404, "PATCH", "/v1/agents/agt_1/webhook", "Not found");
+    },
+  });
+  const a = await agent.call("update_webhook", { agent_id: "agt_1", events: ["agent.message"] });
+  assert.equal(a.isError, true);
+  assert.match(a.content[0].text, /set_webhook/);
+  assert.match(a.content[0].text, /list_agents/);
 });
 
 test("each message or sender field independently prevents a reaction API call", async (t) => {

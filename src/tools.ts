@@ -53,6 +53,14 @@ function maskSecret(secret: string): string {
   return `${prefix}•••••• (hidden; retrieve it from the AgentPhone dashboard)`;
 }
 
+// Render a webhook's subscribed event list for human-readable tool text. An empty
+// list means only live voice-call turns are delivered.
+function formatEvents(events: string[] | undefined): string {
+  if (!events) return "(default selection)";
+  if (events.length === 0) return "(none; live voice-call turns only)";
+  return events.join(", ");
+}
+
 // A successful tool result. `structuredContent` is the machine-readable form of
 // the same result, validated against the tool's output schema by the MCP SDK;
 // it mirrors the text so clients can read fields directly. Error results go
@@ -2337,6 +2345,21 @@ export function registerTools(
   // Agent-level webhooks take priority over project-level.
   // ============================================================
 
+  // Shared reference for the `events` selector, reused across tool descriptions.
+  const WEBHOOK_EVENTS_DOC =
+    "Event types to deliver. On by default: agent.message, agent.call_started, " +
+    "agent.call_ended, agent.reaction, agent.contact_shared, number.released. " +
+    "Off by default (opt in): agent.message_failed, agent.message_delivered " +
+    "(fires on every successful send, so it is noisy). Live voice-call turns are " +
+    "always delivered regardless of this list, so an empty list [] silences " +
+    "everything else. An agent's webhook that omits an event drops it rather than " +
+    "falling back to the project-level webhook.";
+
+  const webhookEvents = z
+    .array(z.string())
+    .optional()
+    .describe(WEBHOOK_EVENTS_DOC);
+
   server.tool(
     "get_webhook",
     "Get the webhook configuration — its URL and status. The signing secret is never returned " +
@@ -2376,6 +2399,10 @@ export function registerTools(
     "Set a webhook URL to receive inbound messages and call events.\n\n" +
       "Pass agent_id to set a webhook for a specific agent (overrides project default). " +
       "Omit agent_id to set the project-level webhook for all agents.\n" +
+      "Pass events to choose which event types are delivered; omit it to keep the " +
+      "defaults on a new webhook (or the current selection on an existing one). To " +
+      "change only the event selection on an existing webhook, use update_webhook " +
+      "instead: this tool may rotate the signing secret, update_webhook never does.\n" +
       "The signing secret is never returned here (it would land in model context, transcripts " +
       "and logs); retrieve it from the AgentPhone dashboard to verify webhook signatures.",
     {
@@ -2395,21 +2422,86 @@ export function registerTools(
         .number()
         .optional()
         .describe("How many seconds to wait for your endpoint to respond before giving up. If omitted, the server uses its default timeout."),
+      events: webhookEvents,
     },
     { idempotentHint: true },
-    async ({ url, agent_id, context_limit, timeout }) => {
+    async ({ url, agent_id, context_limit, timeout, events }) => {
       try {
         const result = agent_id
-          ? await api.setAgentWebhook(agent_id, url, context_limit, timeout)
-          : await api.setWebhook(url, context_limit, timeout);
+          ? await api.setAgentWebhook(agent_id, url, context_limit, timeout, events)
+          : await api.setWebhook(url, context_limit, timeout, events);
         const scope = agent_id ? `Agent ${agent_id}` : "Project";
         // The signing secret never leaves through a tool; always masked.
         const secret = maskSecret(result.secret);
         return ok(
-          `${scope} webhook set!\n  URL: ${result.url}\n  Secret: ${secret}\n  Status: ${result.status}`,
+          `${scope} webhook set!\n  URL: ${result.url}\n  Secret: ${secret}\n` +
+            `  Status: ${result.status}\n  Events: ${formatEvents(result.events)}`,
           { ...result, secret }
         );
       } catch (e) {
+        return err(e);
+      }
+    }
+  );
+
+  server.tool(
+    "update_webhook",
+    "Update an existing webhook's event selection, context limit, or timeout " +
+      "without changing its URL or rotating its signing secret.\n\n" +
+      "Pass agent_id to update a specific agent's webhook, or omit it for the " +
+      "project-level webhook. At least one of events, context_limit, or timeout " +
+      "must be given; any field you omit is left unchanged. Errors if no webhook " +
+      "is configured yet (use set_webhook to create one first).",
+    {
+      agent_id: z
+        .string()
+        .optional()
+        .describe("Agent ID to update that agent's webhook. Omit for project-level."),
+      context_limit: z
+        .number().int().min(0).max(50)
+        .optional()
+        .describe("How many recent messages to include with each webhook as conversation context. Omit to leave unchanged."),
+      timeout: z
+        .number()
+        .optional()
+        .describe("How many seconds to wait for your endpoint to respond before giving up. Omit to leave unchanged."),
+      events: webhookEvents,
+    },
+    { idempotentHint: true },
+    async ({ agent_id, context_limit, timeout, events }) => {
+      try {
+        if (events === undefined && context_limit === undefined && timeout === undefined) {
+          return err(
+            new Error(
+              "Nothing to update. Pass at least one of events, context_limit, or timeout."
+            )
+          );
+        }
+        const params = { events, contextLimit: context_limit, timeout };
+        const result = agent_id
+          ? await api.updateAgentWebhook(agent_id, params)
+          : await api.updateWebhook(params);
+        const scope = agent_id ? `Agent ${agent_id}` : "Project";
+        // The signing secret never leaves through a tool; always masked.
+        const secret = maskSecret(result.secret);
+        return ok(
+          `${scope} webhook updated.\n  URL: ${result.url}\n  Status: ${result.status}\n` +
+            `  Events: ${formatEvents(result.events)}`,
+          { ...result, secret }
+        );
+      } catch (e) {
+        // PATCH 404s when there is no webhook to update. The generic hint for a
+        // /webhook path points at get_webhook; here the actionable step is to
+        // create one, so override it (naming list_agents too for the agent case,
+        // where a bad agent_id is the other possible cause of a 404).
+        if (e instanceof ApiError && e.status === 404) {
+          return err(
+            new Error(
+              `No webhook to update. Use set_webhook to create one first` +
+                (agent_id ? `, or check the agent_id with list_agents.` : `.`)
+            )
+          );
+        }
         return err(e);
       }
     }
