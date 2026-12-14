@@ -59,6 +59,7 @@ const ID_METHODS = {
   updateConversation: (a, id) => a.updateConversation(id, null),
   updateContact: (a, id) => a.updateContact(id, { name: "x" }),
   deleteContact: (a, id) => a.deleteContact(id),
+  listWhatsAppTemplates: (a, id) => a.listWhatsAppTemplates(id),
 };
 
 test("every ID-taking API method refuses '', '.' and '..' without sending a request", async (t) => {

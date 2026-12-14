@@ -717,3 +717,79 @@ test("get_call omits end/failure/recording lines when absent", async () => {
   assert.doesNotMatch(r.content[0].text, /Failure reason/);
   assert.doesNotMatch(r.content[0].text, /Recording/);
 });
+
+test("list_whatsapp_templates discovers connections and reports positional array vs named object shapes (#125)", async () => {
+  let seenConn;
+  let seenFilters;
+  const h = harness({
+    getWhatsAppStatus: async () => ({ connected: true, enabled: true, connections: [{ connection_id: "conn_1" }] }),
+    listWhatsAppTemplates: async (connId, filters) => {
+      seenConn = connId;
+      seenFilters = filters;
+      return [
+        {
+          id: "tpl_pos",
+          name: "order_shipped",
+          language: "en_US",
+          status: "APPROVED",
+          category: "UTILITY",
+          components: [{ type: "BODY", text: "Hi {{2}}, order {{1}} shipped." }],
+        },
+        {
+          hsm_id: "tpl_named",
+          name: "welcome",
+          language: "en_US",
+          status: "REJECTED",
+          category: "MARKETING",
+          parameter_format: "NAMED",
+          rejected_reason: "PROMOTIONAL_CONTENT",
+          components: [
+            { type: "HEADER", text: "Hello {{company}}" },
+            { type: "BODY", text: "Thanks {{first_name}}!" },
+          ],
+        },
+      ];
+    },
+  });
+
+  const r = await h.call("list_whatsapp_templates", { status: "APPROVED", category: "UTILITY" });
+  assert.equal(r.isError, undefined);
+  assert.equal(seenConn, "conn_1");
+  assert.deepEqual(seenFilters, { status: "APPROVED", category: "UTILITY", name: undefined, language: undefined });
+  assert.equal(r.structuredContent.total, 2);
+  assert.equal(r.structuredContent.data[0].variablesShape, "array");
+  assert.deepEqual(r.structuredContent.data[0].variables, ["1", "2"]);
+  assert.equal(r.structuredContent.data[1].variablesShape, "object");
+  assert.deepEqual(r.structuredContent.data[1].variables, ["first_name"]);
+  assert.deepEqual(r.structuredContent.data[1].headerVariables, ["company"]);
+  assert.equal(r.structuredContent.data[1].rejectedReason, "PROMOTIONAL_CONTENT");
+  assert.match(r.content[0].text, /variables=\[\{\{1\}\}, \{\{2\}\}\] \(array\)/);
+  assert.match(r.content[0].text, /variables=\{first_name\} \(object\)/);
+});
+
+test("list_whatsapp_templates skips status lookup when connection_id is supplied and handles disconnected accounts", async () => {
+  let statusCalls = 0;
+  let h = harness({
+    getWhatsAppStatus: async () => {
+      statusCalls += 1;
+      return { connected: false, connections: [] };
+    },
+  });
+  let r = await h.call("list_whatsapp_templates", {});
+  assert.equal(statusCalls, 1);
+  assert.equal(r.structuredContent.connected, false);
+  assert.equal(r.structuredContent.total, 0);
+
+  statusCalls = 0;
+  h = harness({
+    getWhatsAppStatus: async () => {
+      statusCalls += 1;
+      return { connected: true, connections: [] };
+    },
+    listWhatsAppTemplates: async (cid) => ({ data: [{ name: "ping", language: "en_US", status: "APPROVED", category: "UTILITY", components: [{ type: "BODY", text: "Hi!" }] }] }),
+  });
+  r = await h.call("list_whatsapp_templates", { connection_id: "conn_explicit" });
+  assert.equal(statusCalls, 0);
+  assert.equal(r.structuredContent.data[0].connectionId, "conn_explicit");
+  assert.equal(r.structuredContent.data[0].variablesShape, "none");
+});
