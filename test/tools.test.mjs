@@ -761,10 +761,80 @@ test("list_whatsapp_templates discovers connections and reports positional array
   assert.deepEqual(r.structuredContent.data[0].variables, ["1", "2"]);
   assert.equal(r.structuredContent.data[1].variablesShape, "object");
   assert.deepEqual(r.structuredContent.data[1].variables, ["first_name"]);
+  assert.equal(r.structuredContent.data[1].headerVariablesShape, "object");
   assert.deepEqual(r.structuredContent.data[1].headerVariables, ["company"]);
+  assert.deepEqual(r.structuredContent.data[1].buttonVariables, []);
   assert.equal(r.structuredContent.data[1].rejectedReason, "PROMOTIONAL_CONTENT");
   assert.match(r.content[0].text, /variables=\[\{\{1\}\}, \{\{2\}\}\] \(array\)/);
   assert.match(r.content[0].text, /variables=\{first_name\} \(object\)/);
+});
+
+test("list_whatsapp_templates isolates body shape from header/button placeholders and handles multi/empty connections (#125)", async () => {
+  // connected: true with empty connections list
+  let h = harness({
+    getWhatsAppStatus: async () => ({ connected: true, connections: [] }),
+  });
+  let r = await h.call("list_whatsapp_templates", {});
+  assert.equal(r.structuredContent.connected, true);
+  assert.deepEqual(r.structuredContent.connectionIds, []);
+  assert.equal(r.structuredContent.total, 0);
+
+  // multiple connections + static body with header variable + dynamic button URL
+  const queried = [];
+  h = harness({
+    getWhatsAppStatus: async () => ({
+      connected: true,
+      connections: [{ connection_id: "c1" }, { connection_id: "c2" }],
+    }),
+    listWhatsAppTemplates: async (cid) => {
+      queried.push(cid);
+      if (cid === "c1") {
+        return {
+          templates: [
+            {
+              name: "header_only_var",
+              language: "en_US",
+              status: "APPROVED",
+              category: "UTILITY",
+              components: [
+                { type: "HEADER", format: "TEXT", text: "Hello {{1}}" },
+                { type: "BODY", text: "Static message body." },
+                { type: "BUTTONS", buttons: [{ type: "URL", text: "Track", url: "https://example.com/{{1}}" }] },
+              ],
+            },
+          ],
+        };
+      }
+      return {
+        data: [
+          {
+            name: "second_waba_tpl",
+            language: "es_MX",
+            status: "PENDING",
+            category: "MARKETING",
+            components: [{ type: "BODY", text: "Hola {{1}}" }],
+          },
+        ],
+      };
+    },
+  });
+
+  r = await h.call("list_whatsapp_templates", {});
+  assert.deepEqual(queried, ["c1", "c2"]);
+  assert.equal(r.structuredContent.total, 2);
+  const first = r.structuredContent.data[0];
+  assert.equal(first.variablesShape, "none", "header/button vars must not distort body variablesShape");
+  assert.deepEqual(first.variables, []);
+  assert.equal(first.headerVariablesShape, "array");
+  assert.deepEqual(first.headerVariables, ["1"]);
+  assert.deepEqual(first.buttonVariables, ["1"]);
+  assert.match(r.content[0].text, /no variables; header_variables=\[\{\{1\}\}\] \(array\); button_url_variables=\[\{\{1\}\}\]/);
+  assert.equal(r.structuredContent.data[1].connectionId, "c2");
+});
+
+test("list_whatsapp_templates rejects empty connection_id instead of querying all connections", async () => {
+  const h = harness({});
+  assert.equal(h.schema("list_whatsapp_templates").connection_id.safeParse("").success, false);
 });
 
 test("list_whatsapp_templates skips status lookup when connection_id is supplied and handles disconnected accounts", async () => {

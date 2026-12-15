@@ -722,7 +722,7 @@ export function registerTools(
       template: z
         .record(z.string(), z.unknown())
         .optional()
-        .describe("WhatsApp only (channel=whatsapp). A pre-approved template message object ({ name, language, variables }), required to open a new WhatsApp conversation outside the 24h customer-service window. Call list_whatsapp_templates first to discover approved names, languages, and whether variables is an array or an object. Mutually exclusive with buttons, list, and cta."),
+        .describe("WhatsApp only (channel=whatsapp). A pre-approved template message object ({ name, language, variables, header_variables? }), required to open a new WhatsApp conversation outside the 24h customer-service window. Call list_whatsapp_templates first to discover approved names, languages, header_variables, and whether variables is an array or an object. Mutually exclusive with buttons, list, and cta."),
       react_to_message_id: z
         .string()
         .optional()
@@ -2553,6 +2553,23 @@ export function registerTools(
     return out;
   }
 
+  function inferSectionShape(
+    vars: string[],
+    fmtUpper: string | null
+  ): { shape: "array" | "object" | "none"; ordered: string[] } {
+    if (vars.length === 0) return { shape: "none", ordered: [] };
+    const shape: "array" | "object" =
+      fmtUpper === "NAMED"
+        ? "object"
+        : fmtUpper === "POSITIONAL"
+          ? "array"
+          : vars.every((v) => /^\d+$/.test(v))
+            ? "array"
+            : "object";
+    const ordered = shape === "array" ? [...vars].sort((a, b) => Number(a) - Number(b)) : vars;
+    return { shape, ordered };
+  }
+
   function summarizeWhatsAppTemplate(t: WhatsAppTemplate, connectionId: string) {
     const components = Array.isArray(t.components) ? t.components : [];
     const bodyText = components
@@ -2563,30 +2580,22 @@ export function registerTools(
       .filter((c) => String(c?.type ?? "").toUpperCase() === "HEADER")
       .map((c) => (typeof c?.text === "string" ? c.text : ""))
       .join("\n");
+    const buttonUrlText = components
+      .filter((c) => String(c?.type ?? "").toUpperCase() === "BUTTONS")
+      .flatMap((c) => (Array.isArray(c?.buttons) ? c.buttons : []))
+      .map((b) => (typeof b?.url === "string" ? b.url : ""))
+      .join("\n");
 
-    const bodyVars = extractPlaceholders(bodyText);
-    const headerVars = extractPlaceholders(headerText);
-    const allVars = [...bodyVars, ...headerVars];
     const fmtUpper = typeof t.parameter_format === "string" ? t.parameter_format.toUpperCase() : null;
+    const body = inferSectionShape(extractPlaceholders(bodyText), fmtUpper);
+    const header = inferSectionShape(extractPlaceholders(headerText), fmtUpper);
+    const buttonVarsRaw = extractPlaceholders(buttonUrlText);
+    const button = inferSectionShape(buttonVarsRaw, fmtUpper);
 
-    let variablesShape: "array" | "object" | "none" = "none";
-    if (allVars.length > 0) {
-      if (fmtUpper === "NAMED") variablesShape = "object";
-      else if (fmtUpper === "POSITIONAL") variablesShape = "array";
-      else variablesShape = allVars.every((v) => /^\d+$/.test(v)) ? "array" : "object";
-    }
-
-    const orderedBodyVars =
-      variablesShape === "array"
-        ? [...bodyVars].sort((a, b) => Number(a) - Number(b))
-        : bodyVars;
-    const orderedHeaderVars =
-      variablesShape === "array"
-        ? [...headerVars].sort((a, b) => Number(a) - Number(b))
-        : headerVars;
-
+    const anyShape =
+      body.shape !== "none" ? body.shape : header.shape !== "none" ? header.shape : button.shape;
     const parameterFormat =
-      fmtUpper ?? (variablesShape === "array" ? "POSITIONAL" : variablesShape === "object" ? "NAMED" : null);
+      fmtUpper ?? (anyShape === "array" ? "POSITIONAL" : anyShape === "object" ? "NAMED" : null);
 
     return {
       connectionId,
@@ -2596,9 +2605,11 @@ export function registerTools(
       status: t.status ?? null,
       category: t.category ?? null,
       parameterFormat,
-      variablesShape,
-      variables: orderedBodyVars,
-      headerVariables: orderedHeaderVars,
+      variablesShape: body.shape,
+      variables: body.ordered,
+      headerVariablesShape: header.shape,
+      headerVariables: header.ordered,
+      buttonVariables: button.ordered,
       rejectedReason: t.rejected_reason ?? null,
       components,
     };
@@ -2614,6 +2625,7 @@ export function registerTools(
     {
       connection_id: z
         .string()
+        .min(1)
         .optional()
         .describe("WhatsApp connection ID from the dashboard or WhatsApp status. Omit to query all connected WABAs automatically."),
       status: z
@@ -2680,10 +2692,13 @@ export function registerTools(
                   ? `variables=[${t.variables.map((v) => `{{${v}}}`).join(", ")}] (array)`
                   : `variables={${t.variables.join(", ")}} (object)`;
             const hdrDesc = t.headerVariables.length
-              ? `; header_variables=${t.variablesShape === "array" ? `[${t.headerVariables.join(", ")}]` : `{${t.headerVariables.join(", ")}}`}`
+              ? `; header_variables=${t.headerVariablesShape === "array" ? `[${t.headerVariables.map((v) => `{{${v}}}`).join(", ")}] (array)` : `{${t.headerVariables.join(", ")}} (object)`}`
+              : "";
+            const btnDesc = t.buttonVariables.length
+              ? `; button_url_variables=[${t.buttonVariables.map((v) => `{{${v}}}`).join(", ")}]`
               : "";
             const rejectDesc = t.rejectedReason ? `; rejected_reason: ${t.rejectedReason}` : "";
-            return `${t.name} [${t.language ?? "?"}] - ${t.status ?? "?"} (${t.category ?? "?"}) | ${varDesc}${hdrDesc}${rejectDesc} (connection=${t.connectionId})`;
+            return `${t.name} [${t.language ?? "?"}] - ${t.status ?? "?"} (${t.category ?? "?"}) | ${varDesc}${hdrDesc}${btnDesc}${rejectDesc} (connection=${t.connectionId})`;
           })
           .join("\n");
 

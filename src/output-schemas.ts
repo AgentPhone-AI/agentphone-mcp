@@ -558,18 +558,22 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
           z
             .object({
               connectionId: z.string().describe("WhatsApp Business connection ID owning this template."),
-              id: z.string().nullable().optional().describe("Template ID (or HSM ID) when returned by the API."),
+              id: z.string().nullable().describe("Template ID (or HSM ID) when returned by the API, or null."),
               name: z.string().describe("Template name to pass as template.name in send_message."),
-              language: z.string().nullable().optional().describe("Template language code (e.g. en_US) to pass as template.language."),
-              status: z.string().nullable().optional().describe("Approval status (only APPROVED templates can be sent)."),
-              category: z.string().nullable().optional().describe("Template category: MARKETING, UTILITY, or AUTHENTICATION."),
-              parameterFormat: z.string().nullable().optional().describe("Meta parameter_format: POSITIONAL or NAMED when reported or inferred."),
+              language: z.string().nullable().describe("Template language code (e.g. en_US) to pass as template.language, or null."),
+              status: z.string().nullable().describe("Approval status (only APPROVED templates can be sent), or null."),
+              category: z.string().nullable().describe("Template category: MARKETING, UTILITY, or AUTHENTICATION, or null."),
+              parameterFormat: z.string().nullable().describe("Meta parameter_format: POSITIONAL or NAMED when reported or inferred, or null."),
               variablesShape: z
                 .enum(["array", "object", "none"])
-                .describe("Shape expected for send_message template.variables: 'array' for {{1}}, 'object' for {{name}}, or 'none'."),
+                .describe("Shape expected for send_message template.variables (body): 'array' for {{1}}, 'object' for {{name}}, or 'none'."),
               variables: z.array(z.string()).describe("Body placeholder tokens in expected order (e.g. ['1', '2'] or ['first_name'])."),
+              headerVariablesShape: z
+                .enum(["array", "object", "none"])
+                .describe("Shape expected for send_message template.header_variables: 'array', 'object', or 'none'."),
               headerVariables: z.array(z.string()).describe("Header placeholder tokens when the header contains variables."),
-              rejectedReason: z.string().nullable().optional().describe("Meta rejection reason when status is REJECTED."),
+              buttonVariables: z.array(z.string()).describe("Dynamic URL placeholder tokens extracted from BUTTONS components (e.g. ['1'])."),
+              rejectedReason: z.string().nullable().describe("Meta rejection reason when status is REJECTED, or null."),
             })
             .passthrough()
             .describe("A WhatsApp template and its send_message variable shape.")

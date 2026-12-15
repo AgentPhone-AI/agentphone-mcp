@@ -91,12 +91,20 @@ export type WhatsAppStatusResponse = {
   connections?: WhatsAppConnection[];
 };
 
+export type WhatsAppTemplateButton = {
+  type?: string;
+  text?: string;
+  url?: string;
+  phone_number?: string;
+  example?: string[];
+};
+
 export type WhatsAppTemplateComponent = {
   type?: string;
   format?: string;
   text?: string;
   example?: Record<string, unknown>;
-  buttons?: Array<Record<string, unknown>>;
+  buttons?: WhatsAppTemplateButton[];
 };
 
 export type WhatsAppTemplate = {
