@@ -78,6 +78,47 @@ function applyCallControls(body: Record<string, unknown>, opts?: CallControls): 
   if (opts.callScreeningPurpose !== undefined) body.callScreeningPurpose = opts.callScreeningPurpose;
 }
 
+export type WhatsAppConnection = {
+  connection_id: string;
+  waba_id?: string;
+  connected_at?: string;
+  numbers?: Array<{ id?: string; phone_number?: string; agent_id?: string }>;
+};
+
+export type WhatsAppStatusResponse = {
+  connected: boolean;
+  enabled?: boolean;
+  connections?: WhatsAppConnection[];
+};
+
+export type WhatsAppTemplateButton = {
+  type?: string;
+  text?: string;
+  url?: string;
+  phone_number?: string;
+  example?: string[];
+};
+
+export type WhatsAppTemplateComponent = {
+  type?: string;
+  format?: string;
+  text?: string;
+  example?: Record<string, unknown>;
+  buttons?: WhatsAppTemplateButton[];
+};
+
+export type WhatsAppTemplate = {
+  id?: string;
+  hsm_id?: string;
+  name: string;
+  language?: string;
+  status?: string;
+  category?: string;
+  parameter_format?: string | null;
+  rejected_reason?: string | null;
+  components?: WhatsAppTemplateComponent[];
+};
+
 export class AgentPhoneAPI {
   private baseUrl: string;
   // A static key, or a getter resolved per request (used when the credential
@@ -1014,6 +1055,28 @@ export class AgentPhoneAPI {
       }>;
       months: number;
     }>("GET", `/v1/usage/monthly?months=${months}`);
+  }
+
+  // --- WhatsApp ---
+
+  async getWhatsAppStatus() {
+    return this.request<WhatsAppStatusResponse>("GET", "/integrations/whatsapp/status");
+  }
+
+  async listWhatsAppTemplates(
+    connectionId: string,
+    filters?: { name?: string; status?: string; category?: string; language?: string }
+  ) {
+    const qs = new URLSearchParams();
+    if (filters?.name) qs.set("name", filters.name);
+    if (filters?.status) qs.set("status", filters.status);
+    if (filters?.category) qs.set("category", filters.category);
+    if (filters?.language) qs.set("language", filters.language);
+    const suffix = qs.toString();
+    const path = `/integrations/whatsapp/${pathSegment(connectionId)}/templates${suffix ? `?${suffix}` : ""}`;
+    return this.request<
+      WhatsAppTemplate[] | { data?: WhatsAppTemplate[]; templates?: WhatsAppTemplate[] }
+    >("GET", path);
   }
 }
 

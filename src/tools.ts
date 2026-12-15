@@ -5,7 +5,12 @@
  */
 
 import { z } from "zod";
-import { AgentPhoneAPI, ApiError, withSubAccount } from "./api.js";
+import {
+  AgentPhoneAPI,
+  ApiError,
+  withSubAccount,
+  type WhatsAppTemplate,
+} from "./api.js";
 import { watchNumber, WATCH_TTL, WATCH_TTL_SECONDS } from "./wakeshift.js";
 import type { WatchRegistrar } from "./backend-watches.js";
 
@@ -717,7 +722,7 @@ export function registerTools(
       template: z
         .record(z.string(), z.unknown())
         .optional()
-        .describe("WhatsApp only (channel=whatsapp). A pre-approved template message object, required to open a new WhatsApp conversation outside the 24h customer-service window. Mutually exclusive with buttons, list, and cta."),
+        .describe("WhatsApp only (channel=whatsapp). A pre-approved template message object ({ name, language, variables, header_variables? }), required to open a new WhatsApp conversation outside the 24h customer-service window. Call list_whatsapp_templates first to discover approved names, languages, header_variables, and whether variables is an array or an object. Mutually exclusive with buttons, list, and cta."),
       react_to_message_id: z
         .string()
         .optional()
@@ -2525,6 +2530,184 @@ export function registerTools(
           `${result.data.length} delivery(ies):\n\n${formatted}${total}`,
           result
         );
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
+
+  // ============================================================
+  // WhatsApp Templates
+  // ============================================================
+
+  function extractPlaceholders(text: string | undefined): string[] {
+    if (!text) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const m of text.matchAll(/\{\{\s*([^}\s]+)\s*\}\}/g)) {
+      if (!seen.has(m[1])) {
+        seen.add(m[1]);
+        out.push(m[1]);
+      }
+    }
+    return out;
+  }
+
+  function inferSectionShape(
+    vars: string[],
+    fmtUpper: string | null
+  ): { shape: "array" | "object" | "none"; ordered: string[] } {
+    if (vars.length === 0) return { shape: "none", ordered: [] };
+    const shape: "array" | "object" =
+      fmtUpper === "NAMED"
+        ? "object"
+        : fmtUpper === "POSITIONAL"
+          ? "array"
+          : vars.every((v) => /^\d+$/.test(v))
+            ? "array"
+            : "object";
+    const ordered = shape === "array" ? [...vars].sort((a, b) => Number(a) - Number(b)) : vars;
+    return { shape, ordered };
+  }
+
+  function summarizeWhatsAppTemplate(t: WhatsAppTemplate, connectionId: string) {
+    const components = Array.isArray(t.components) ? t.components : [];
+    const bodyText = components
+      .filter((c) => String(c?.type ?? "").toUpperCase() === "BODY")
+      .map((c) => (typeof c?.text === "string" ? c.text : ""))
+      .join("\n");
+    const headerText = components
+      .filter((c) => String(c?.type ?? "").toUpperCase() === "HEADER")
+      .map((c) => (typeof c?.text === "string" ? c.text : ""))
+      .join("\n");
+    const buttonUrlText = components
+      .filter((c) => String(c?.type ?? "").toUpperCase() === "BUTTONS")
+      .flatMap((c) => (Array.isArray(c?.buttons) ? c.buttons : []))
+      .map((b) => (typeof b?.url === "string" ? b.url : ""))
+      .join("\n");
+
+    const fmtUpper = typeof t.parameter_format === "string" ? t.parameter_format.toUpperCase() : null;
+    const body = inferSectionShape(extractPlaceholders(bodyText), fmtUpper);
+    const header = inferSectionShape(extractPlaceholders(headerText), fmtUpper);
+    const buttonVarsRaw = extractPlaceholders(buttonUrlText);
+    const button = inferSectionShape(buttonVarsRaw, fmtUpper);
+
+    const anyShape =
+      body.shape !== "none" ? body.shape : header.shape !== "none" ? header.shape : button.shape;
+    const parameterFormat =
+      fmtUpper ?? (anyShape === "array" ? "POSITIONAL" : anyShape === "object" ? "NAMED" : null);
+
+    return {
+      connectionId,
+      id: t.id ?? t.hsm_id ?? null,
+      name: t.name,
+      language: t.language ?? null,
+      status: t.status ?? null,
+      category: t.category ?? null,
+      parameterFormat,
+      variablesShape: body.shape,
+      variables: body.ordered,
+      headerVariablesShape: header.shape,
+      headerVariables: header.ordered,
+      buttonVariables: button.ordered,
+      rejectedReason: t.rejected_reason ?? null,
+      components,
+    };
+  }
+
+  server.tool(
+    "list_whatsapp_templates",
+    "List WhatsApp Business message templates along with their language, approval status, and exact " +
+      "variable shape (positional array vs named object) required by send_message.\n\n" +
+      "Only APPROVED templates can be passed to send_message to reach contacts outside WhatsApp's " +
+      "24-hour customer-service window. Omit connection_id to discover connected WABAs automatically " +
+      "from your WhatsApp integration status.",
+    {
+      connection_id: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("WhatsApp connection ID from the dashboard or WhatsApp status. Omit to query all connected WABAs automatically."),
+      status: z
+        .string()
+        .optional()
+        .describe("Filter by Meta approval status, e.g. 'APPROVED' (sendable), 'PENDING', or 'REJECTED'. Omit to list all statuses."),
+      name: z
+        .string()
+        .optional()
+        .describe("Filter to a specific template name (returns all language variants of that name)."),
+      category: z
+        .enum(["MARKETING", "UTILITY", "AUTHENTICATION"])
+        .optional()
+        .describe("Filter by template category: MARKETING, UTILITY, or AUTHENTICATION."),
+      language: z
+        .string()
+        .optional()
+        .describe("Filter by Meta language code, e.g. 'en_US' or 'es_MX'."),
+    },
+    { readOnlyHint: true, idempotentHint: true },
+    async ({ connection_id, status, name, category, language }) => {
+      try {
+        let connectionIds: string[];
+        if (connection_id) {
+          connectionIds = [connection_id];
+        } else {
+          const waStatus = await api.getWhatsAppStatus();
+          connectionIds = (waStatus.connections ?? [])
+            .map((c) => c.connection_id)
+            .filter((id): id is string => typeof id === "string" && id.length > 0);
+          if (!waStatus.connected || connectionIds.length === 0) {
+            return ok(
+              "No WhatsApp Business connections found. Connect a WhatsApp Business Account in the AgentPhone dashboard first.",
+              { connected: Boolean(waStatus.connected), connectionIds: [], data: [], total: 0 }
+            );
+          }
+        }
+
+        const filters = { name, status, category, language };
+        const pages = await Promise.all(
+          connectionIds.map(async (cid) => {
+            const raw = await api.listWhatsAppTemplates(cid, filters);
+            const list = Array.isArray(raw) ? raw : (raw.data ?? raw.templates ?? []);
+            return list.map((t) => summarizeWhatsAppTemplate(t, cid));
+          })
+        );
+        const templates = pages.flat();
+
+        if (templates.length === 0) {
+          return ok("No WhatsApp templates matched the filter.", {
+            connected: true,
+            connectionIds,
+            data: [],
+            total: 0,
+          });
+        }
+
+        const formatted = templates
+          .map((t) => {
+            const varDesc =
+              t.variablesShape === "none"
+                ? "no variables"
+                : t.variablesShape === "array"
+                  ? `variables=[${t.variables.map((v) => `{{${v}}}`).join(", ")}] (array)`
+                  : `variables={${t.variables.join(", ")}} (object)`;
+            const hdrDesc = t.headerVariables.length
+              ? `; header_variables=${t.headerVariablesShape === "array" ? `[${t.headerVariables.map((v) => `{{${v}}}`).join(", ")}] (array)` : `{${t.headerVariables.join(", ")}} (object)`}`
+              : "";
+            const btnDesc = t.buttonVariables.length
+              ? `; button_url_variables=[${t.buttonVariables.map((v) => `{{${v}}}`).join(", ")}]`
+              : "";
+            const rejectDesc = t.rejectedReason ? `; rejected_reason: ${t.rejectedReason}` : "";
+            return `${t.name} [${t.language ?? "?"}] - ${t.status ?? "?"} (${t.category ?? "?"}) | ${varDesc}${hdrDesc}${btnDesc}${rejectDesc} (connection=${t.connectionId})`;
+          })
+          .join("\n");
+
+        return ok(`${templates.length} WhatsApp template(s):\n\n${formatted}`, {
+          connected: true,
+          connectionIds,
+          data: templates,
+          total: templates.length,
+        });
       } catch (e) {
         return err(e);
       }

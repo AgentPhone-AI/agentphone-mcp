@@ -73,6 +73,8 @@ function makeStub(overrides = {}) {
     getDailyUsage: async () => ({ data: [{ date: "2026-01-01", messages: 1, calls: 2, webhooks: 3 }], days: 30 }),
     listSubAccounts: async () => ({ data: [{ id: "sub_1", name: "Saul", parentAccountId: "acc_1", createdAt: "t" }], total: 1 }),
     getMonthlyUsage: async () => ({ data: [{ month: "2026-01", messages: 1, calls: 2, webhooks: 3 }], months: 12 }),
+    getWhatsAppStatus: async () => ({ connected: true, enabled: true, connections: [{ connection_id: "waba_1" }] }),
+    listWhatsAppTemplates: async () => ({ data: [{ id: "tpl_1", name: "order_shipped", language: "en_US", status: "APPROVED", category: "UTILITY", parameter_format: "POSITIONAL", components: [{ type: "BODY", text: "Order {{1}} shipped" }] }] }),
     ...overrides,
   };
 }
@@ -132,6 +134,7 @@ const ARGS = {
   delete_webhook: {},
   test_webhook: {},
   list_webhook_deliveries: {},
+  list_whatsapp_templates: {},
 };
 
 test("input schemas enforce canonical bounds and enums (#197)", () => {
@@ -678,7 +681,7 @@ test("create_agent and update_agent forward prompt/greeting/voicemail unchanged 
 
 test("registered tools and OUTPUT_SCHEMAS are the same set (no drift)", () => {
   const registered = new Set(harness(makeStub()).names());
-  assert.equal(registered.size, 33);
+  assert.equal(registered.size, 34);
   for (const name of registered) assert.ok(OUTPUT_SCHEMAS[name], `tool ${name} has no output schema`);
   for (const name of Object.keys(OUTPUT_SCHEMAS)) assert.ok(registered.has(name), `output schema ${name} has no tool`);
 });
