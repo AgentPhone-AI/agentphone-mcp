@@ -717,3 +717,26 @@ test("get_call omits end/failure/recording lines when absent", async () => {
   assert.doesNotMatch(r.content[0].text, /Failure reason/);
   assert.doesNotMatch(r.content[0].text, /Recording/);
 });
+
+test("send_message preview shows the interactive payload that will actually be sent, not an empty buttons array", async () => {
+  const payloads = {
+    list: { button: "Pick", sections: [{ title: "A", rows: [{ id: "1", title: "One" }] }] },
+    cta: { display_text: "Open", url: "https://example.com" },
+    template: { name: "order_update", language: "en_US" },
+  };
+  for (const [field, payload] of Object.entries(payloads)) {
+    const h = harness();
+    const preview = await h.call("send_message", {
+      number_id: "num_1",
+      to_number: "+14155551234",
+      channel: "whatsapp",
+      buttons: [],
+      [field]: payload,
+      confirm: false,
+    });
+    const text = preview.content[0].text;
+    assert.ok(text.includes(`${field}: ${JSON.stringify(payload)}`), `${field} preview shows its payload: ${text}`);
+    assert.ok(!text.includes(`${field}: []`), `${field} preview is not an empty array`);
+    assert.equal(h.calls.length, 0, "a preview makes no API call");
+  }
+});
