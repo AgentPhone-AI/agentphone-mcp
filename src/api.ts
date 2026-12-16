@@ -936,8 +936,14 @@ export class AgentPhoneAPI {
     return this.deleteExpectingSuccess("/v1/webhooks");
   }
 
-  async testWebhook() {
-    return this.request<WebhookTestResult>("POST", "/v1/webhooks/test");
+  async testWebhook(agentId?: string) {
+    // agentId picks which agent's test payload to send. The API requires it
+    // when the account has more than one agent, otherwise it returns 400
+    // ("Multiple agents found. Pass ?agentId=..."). Sent as a query param.
+    const path = agentId
+      ? `/v1/webhooks/test?agentId=${encodeURIComponent(agentId)}`
+      : "/v1/webhooks/test";
+    return this.request<WebhookTestResult>("POST", path);
   }
 
   async listWebhookDeliveries(limit = 20, hours?: number) {
