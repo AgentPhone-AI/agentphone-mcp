@@ -606,7 +606,7 @@ test("stdio caps total tool-input elements (tasks#193)", async (t) => {
 
 test("tools/list is identical across HTTP and stdio transports (tasks#202)", async (t) => {
   // One authoritative tool definition must drive both transports: same names,
-  // titles, descriptions, behavior hints, and required inputs. (Previously stdio
+  // titles, descriptions, behavior hints, and input schemas. (Previously stdio
   // copied only the title and kept sparse inline hints.)
   const snapshot = (tools) =>
     Object.fromEntries(
