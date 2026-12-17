@@ -2179,9 +2179,9 @@ export function registerTools(
       "create and update return the saved contact (id, name, phone number, email, notes); delete " +
       "returns a success flag.\n\n" +
       "Note: create, update, and delete share this one tool to keep the tool surface small. Because " +
-      "delete is irreversible, the tool carries destructiveHint=true for every action, so clients " +
-      "that gate destructive tools may ask for confirmation even on create and update. Only " +
-      "action='delete' with confirm=true removes a contact.",
+      "this tool also includes irreversible delete and update overwrites saved fields, it carries " +
+      "destructiveHint=true for every action, so clients that gate destructive tools may ask for " +
+      "confirmation even on create and update. Only action='delete' with confirm=true deletes a contact.",
     {
       action: z
         .enum(["create", "update", "delete"])

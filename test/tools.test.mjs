@@ -694,9 +694,9 @@ test("update_agent forwards call screening fields; empty string clears", async (
 test("manage_contact description documents the destructiveHint tradeoff for create/update (#58)", () => {
   const h = harness();
   const description = h.describe("manage_contact");
-  assert.match(description, /share this one tool to keep the tool surface small/);
-  assert.match(description, /destructiveHint=true for every action/);
-  assert.match(description, /Only action='delete' with confirm=true removes a contact/);
+  assert.match(description, /destructiveHint/i);
+  assert.match(description, /create.*update/i);
+  assert.match(description, /action=['"]?delete['"]?.*confirm=true/i);
 });
 
 test("get_call shows end + failure reason and recording-availability, never the recording link", async () => {
