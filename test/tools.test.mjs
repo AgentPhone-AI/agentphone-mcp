@@ -691,6 +691,14 @@ test("update_agent forwards call screening fields; empty string clears", async (
   assert.equal(h.calls.filter((c) => c.name === "getAgent").length, 0, "screening-only update needs no agent read");
 });
 
+test("manage_contact description documents the destructiveHint tradeoff for create/update (#58)", () => {
+  const h = harness();
+  const description = h.describe("manage_contact");
+  assert.match(description, /share this one tool to keep the tool surface small/);
+  assert.match(description, /destructiveHint=true for every action/);
+  assert.match(description, /Only action='delete' with confirm=true removes a contact/);
+});
+
 test("get_call shows end + failure reason and recording-availability, never the recording link", async () => {
   const h = harness({ getCall: async () => ({ id: "c", fromNumber: "+1", toNumber: "+2", direction: "outbound", status: "failed", startedAt: "t", endedAt: "t2", endReason: "dial_no_answer", failureReason: "no_answer", recordingUrl: "https://rec/1", recordingAvailable: true, transcripts: [] }) });
   const r = await h.call("get_call", { call_id: "c" });
