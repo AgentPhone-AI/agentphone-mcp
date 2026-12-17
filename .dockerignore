@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.git/
+.gitignore
+.github/
+.env
+.env.*
+.mcp-use/
+*.tsbuildinfo
+tool-registry.d.ts
+test/
+docs/
+*.md
+*.tgz
+.DS_Store
