@@ -92,9 +92,10 @@ The server ships two transports from one entry point (`node dist/index.js`):
 
 - **stdio** (default): bare `npm start` / `npx agentphone-mcp` runs the standard
   MCP stdio transport for local clients, using `AGENTPHONE_API_KEY`.
-- **HTTP**: set `PORT` or pass `--http` to run the Streamable HTTP server,
-  reachable at `/mcp`. Use `--port <n>` or `--port=<n>` to set its port;
-  `--port` alone does not switch transports. The HTTP layer is built on the
+- **HTTP**: set `PORT` or pass `--http` (pass `--stdio` to force stdio even when
+  `PORT` is set) to run the Streamable HTTP server, reachable at `/mcp`. Use
+  `--port <n>` or `--port=<n>` to set its port; `--port` alone does not switch
+  transports. The HTTP layer is built on the
   [mcp-use](https://docs.mcp-use.com) framework, which owns Streamable HTTP, the
   SSE stream, session management, and the OAuth discovery endpoints.
 
@@ -131,17 +132,17 @@ Runtime settings:
 
 | Variable | Required | Applies to | Purpose |
 |----------|----------|------------|---------|
-| `AGENTPHONE_API_KEY` | Yes for stdio; needed for HTTP anonymous mode | stdio and HTTP | AgentPhone API key for stdio. HTTP uses it only for requests without an authorization header when `AGENTPHONE_ALLOW_ANONYMOUS=true` and OAuth is off. |
-| `PORT` | No | HTTP selection and port | Setting it selects HTTP mode and sets the port (default `3000`). |
+| `AGENTPHONE_API_KEY` | Yes for stdio; needed for HTTP anonymous mode | stdio and HTTP | AgentPhone API key for stdio. HTTP uses it only for requests that omit the authorization header when `AGENTPHONE_ALLOW_ANONYMOUS=true` and OAuth is off. |
+| `PORT` | No | HTTP selection and port | Setting it selects HTTP mode (unless `--stdio` is passed) and sets the port (default `3000`; overridden by `--port`). |
 | `AGENTPHONE_BASE_URL` | No | stdio and HTTP | AgentPhone API base URL (default `https://api.agentphone.ai`); also the default OAuth issuer. |
-| `AGENTPHONE_ALLOW_ANONYMOUS` | No, defaults to off | HTTP without OAuth | Set to `true` to use `AGENTPHONE_API_KEY` when a request has no authorization header. Ignored when OAuth is enabled. Anyone who can reach the endpoint can act as the account. |
+| `AGENTPHONE_ALLOW_ANONYMOUS` | No, defaults to off | HTTP without OAuth | Set to `true` to use `AGENTPHONE_API_KEY` when a request omits the authorization header. Ignored when OAuth is enabled. Anyone who can reach the endpoint can act as the account. |
 | `MCP_OAUTH_CLIENT_ID` | No; required to enable OAuth | HTTP OAuth | Client ID registered with the AgentPhone authorization server. |
 | `MCP_OAUTH_CLIENT_SECRET` | No | HTTP OAuth | Set for a confidential gateway client; leave unset for a public client registered with `token_endpoint_auth_method=none`. Has no effect without a client ID. |
 | `AGENTPHONE_OAUTH_AUTHORIZE` | No | HTTP OAuth | Authorization URL (default `https://agentphone.ai/oauth/authorize`). |
 | `AGENTPHONE_OAUTH_ISSUER` | No | HTTP OAuth | OAuth issuer URL (defaults to `AGENTPHONE_BASE_URL`). |
 | `AGENTPHONE_MCP_PUBLIC_URL` | No | HTTP install manifest | Public base URL advertised in `/.well-known/mcp.json`. If unset, it is derived from the request. |
-| `MCP_ENABLE_INSPECTOR` | No | HTTP | Set to `true` to force development mode and expose mcp-use's Inspector at `/inspector`. Set to `false` to force production mode. Use `true` only deliberately in non-production environments. |
-| `NODE_ENV` | No | HTTP | Used when `MCP_ENABLE_INSPECTOR` is unset; otherwise an explicit `true` or `false` setting takes precedence. Defaults to production when neither sets a mode. |
+| `MCP_ENABLE_INSPECTOR` | No | HTTP | Set to `true` to force development mode and expose mcp-use's unauthenticated Inspector UI at `/inspector` (use only in non-production environments). Set to `false` to force production mode. |
+| `NODE_ENV` | No | HTTP | Controls mcp-use mode when `MCP_ENABLE_INSPECTOR` is unset: `development` enables development mode and exposes the unauthenticated Inspector at `/inspector`, so keep it unset or `production` in production. Defaults to production when neither sets a mode. An explicit `true` or `false` on `MCP_ENABLE_INSPECTOR` takes precedence. |
 | `WAKESHIFT_KEY` | No | HTTP with `AGENTPHONE_EVENTS_SECRET` | Wakeshift app key. With the events secret, enables `watch_messages` and message wake notifications. |
 | `AGENTPHONE_EVENTS_SECRET` | No | HTTP with `WAKESHIFT_KEY` | Standard Webhooks secret shared with AgentPhone. With the Wakeshift key, enables `POST /internal/events/message-received`. See [docs/backend-events.md](docs/backend-events.md). |
 
@@ -151,8 +152,8 @@ Development and operations scripts:
 |----------|----------|------------|---------|
 | `OPENAPI_URL` | No | `npm run check:contract` | OpenAPI spec URL (default `https://api.agentphone.ai/openapi.json`). |
 | `MCP_CANARY_URL` | No | `npm run canary` | Deployed `/mcp` URL; unset skips the canary. |
-| `MCP_CANARY_TOKEN` | No | `npm run canary` | Bearer token for one optional read-only tool call. |
-| `MCP_CANARY_TIMEOUT_MS` | No | `npm run canary` | Request timeout in milliseconds (default `20000`). |
+| `MCP_CANARY_TOKEN` | No | `npm run canary` | Optional bearer token for the canary connection; when set, also runs one read-only tool call (`list_voices`). |
+| `MCP_CANARY_TIMEOUT_MS` | No | `npm run canary` | Overall canary deadline in milliseconds (default `20000`). |
 
 ## Support matrix
 
