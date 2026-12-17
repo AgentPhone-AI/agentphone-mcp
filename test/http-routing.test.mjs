@@ -653,7 +653,11 @@ test("tools/list is identical across HTTP and stdio transports (tasks#202)", asy
   // manage_contact carries delete, so the shared tool stays destructive even for
   // create/update; its description documents that tradeoff (#58).
   assert.equal(httpTools.manage_contact.annotations.destructiveHint, true);
-  assert.match(httpTools.manage_contact.description ?? "", /destructiveHint/i);
+  assert.match(httpTools.manage_contact.description ?? "", /destructiveHint=true for every action/);
+  assert.match(
+    httpTools.manage_contact.description ?? "",
+    /Only action='delete' with confirm=true deletes a contact/
+  );
   assert.notEqual(httpTools.test_webhook.annotations.idempotentHint, true);
   // attach/detach are each other's inverse, so they stay non-destructive — assert
   // it explicitly (cross-transport equality alone wouldn't catch both flipping).
