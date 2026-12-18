@@ -231,14 +231,14 @@ Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With
 
 ### Webhooks
 
-`get_webhook`, `set_webhook`, `delete_webhook`, and `list_webhook_deliveries` accept an optional `agent_id` — pass it to manage an agent-specific webhook, omit it for the project-level default. Agent webhooks take priority over project-level. `test_webhook` is different: its `agent_id` only selects which agent's test payload to send (required when the account has 2+ agents), and it always tests the project-level webhook.
+`get_webhook`, `set_webhook`, `delete_webhook`, and `list_webhook_deliveries` accept an optional `agent_id` — pass it to manage an agent-specific webhook, omit it for the project-level default. Agent webhooks take priority over project-level. `test_webhook` takes a `scope`: the default `'project'` tests the project-level webhook, and `agent_id` there picks which agent's test payload to send (required when the account has 2+ agents); `scope='agent'` tests that agent's own webhook URL and requires `agent_id` — use it after `set_webhook` with `agent_id` to confirm the override URL.
 
 | Tool | Description |
 |------|-------------|
 | `get_webhook` | Get webhook configuration |
 | `set_webhook` | Set a webhook URL for inbound messages and call events |
 | `delete_webhook` | Remove a webhook |
-| `test_webhook` | Send a test event to verify your webhook works. Pass `agent_id` to choose the payload agent (required for 2+ agents) |
+| `test_webhook` | Send a test event to verify your webhook works. `scope='project'` (default) tests the project URL (`agent_id` picks the payload agent, required for 2+ agents); `scope='agent'` tests that agent's own URL |
 | `list_webhook_deliveries` | View delivery history for debugging |
 
 `get_webhook` and `set_webhook` never return the signing secret, for either scope —

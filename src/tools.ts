@@ -2446,34 +2446,49 @@ export function registerTools(
     "test_webhook",
     "Send a test event to your configured webhook and report whether your endpoint accepted it. " +
       "Returns success, the HTTP status your endpoint returned, and any error message.\n\n" +
-      "Pass agent_id to choose which agent's test payload to send; this is required when the " +
-      "account has more than one agent. Each call dispatches a real event to your endpoint, so it " +
-      "is not a no-op to repeat.",
+      "scope='project' (default) tests the project-level webhook; pass agent_id to choose which " +
+      "agent's test payload to send (required when the account has 2+ agents). scope='agent' tests " +
+      "that agent's own webhook URL and requires agent_id — use it after set_webhook with agent_id " +
+      "to confirm the override URL is reachable. Each call dispatches a real event to your " +
+      "endpoint, so it is not a no-op to repeat.",
     {
+      scope: z
+        .enum(["project", "agent"])
+        .default("project")
+        .describe(
+          "Which webhook to test. 'project' (default) sends to the project-level URL; 'agent' " +
+            "sends to that agent's own webhook URL (requires agent_id)."
+        ),
       agent_id: z
         .string()
         .optional()
         .describe(
-          "Agent ID whose test payload to send. Required when the account has 2+ agents; " +
-            "optional for a single-agent account."
+          "Agent ID. With scope='project' (default), picks which agent's test payload to send " +
+            "(required when the account has 2+ agents). With scope='agent', selects the agent " +
+            "whose own webhook URL is tested, and is required."
         ),
     },
     // Not idempotent: each call sends a fresh external event to the endpoint.
     { openWorldHint: true },
-    async ({ agent_id }) => {
+    async ({ scope, agent_id }) => {
+      if (scope === "agent" && !agent_id) {
+        return err(new Error("agent_id is required when scope='agent'. Omit scope or set it to 'project' to test the project-level webhook."));
+      }
       try {
-        const result = await api.testWebhook(agent_id);
-        const scope = "Webhook";
+        const result = scope === "agent"
+          ? await api.testAgentWebhook(agent_id!)
+          : await api.testWebhook(agent_id);
+        const label = scope === "agent" ? "Agent webhook" : "Webhook";
         // The deployed endpoints return httpStatus/errorMessage; fall back to the
         // older statusCode/error names so either shape formats correctly.
         const httpStatus = result.httpStatus ?? result.statusCode ?? null;
         const errorMessage = result.errorMessage ?? result.error ?? null;
         const normalized = { success: result.success, httpStatus, errorMessage };
         if (result.success) {
-          return ok(`${scope} test succeeded.\n  HTTP status: ${httpStatus ?? "n/a"}`, normalized);
+          return ok(`${label} test succeeded.\n  HTTP status: ${httpStatus ?? "n/a"}`, normalized);
         }
         return ok(
-          `${scope} test failed.\n  HTTP status: ${httpStatus ?? "n/a"}\n  Error: ${errorMessage ?? "none reported"}`,
+          `${label} test failed.\n  HTTP status: ${httpStatus ?? "n/a"}\n  Error: ${errorMessage ?? "none reported"}`,
           normalized
         );
       } catch (e) {
