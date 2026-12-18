@@ -2177,7 +2177,11 @@ export function registerTools(
       "confirm the tool deletes nothing and returns a preview of what would be removed, so the user " +
       "can approve first.\n\n" +
       "create and update return the saved contact (id, name, phone number, email, notes); delete " +
-      "returns a success flag.",
+      "returns a success flag.\n\n" +
+      "Note: create, update, and delete share this one tool to keep the tool surface small. Because " +
+      "this tool includes an irreversible delete and an update that overwrites saved fields, it " +
+      "carries destructiveHint=true for every action, so clients that gate destructive tools may " +
+      "ask for confirmation even on create and update. Only action='delete' with confirm=true deletes a contact.",
     {
       action: z
         .enum(["create", "update", "delete"])

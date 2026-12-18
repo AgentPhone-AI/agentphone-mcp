@@ -206,6 +206,8 @@ Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With
 | `list_contacts` | List saved contacts (address book). Filter with a `search` term. |
 | `manage_contact` | Create, update, or delete a contact (set `action`). Delete **requires `confirm=true`** (previews first; cannot be undone) |
 
+`manage_contact` keeps create, update, and delete in one tool to hold the tool count down, so it is advertised with `destructiveHint: true` for all three actions. Only `action=delete` with `confirm=true` deletes a contact; clients that gate destructive tools may still ask for confirmation on create and update.
+
 ### Voice Calls
 
 | Tool | Description |

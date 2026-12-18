@@ -606,14 +606,15 @@ test("stdio caps total tool-input elements (tasks#193)", async (t) => {
 
 test("tools/list is identical across HTTP and stdio transports (tasks#202)", async (t) => {
   // One authoritative tool definition must drive both transports: same names,
-  // titles, behavior hints, and required inputs. (Previously stdio copied only
-  // the title and kept sparse inline hints.)
+  // titles, descriptions, behavior hints, and input schemas. (Previously stdio
+  // copied only the title and kept sparse inline hints.)
   const snapshot = (tools) =>
     Object.fromEntries(
       tools.map((tool) => [
         tool.name,
         {
           title: tool.title ?? null,
+          description: tool.description ?? null,
           annotations: tool.annotations ?? {},
           // Compare the whole input schema (properties, types, defaults), not just
           // required; normalize only the required ordering, which carries no meaning.
@@ -649,6 +650,14 @@ test("tools/list is identical across HTTP and stdio transports (tasks#202)", asy
   // webhook replacement are destructive; test_webhook is not idempotent.
   assert.equal(httpTools.update_agent.annotations.destructiveHint, true);
   assert.equal(httpTools.set_webhook.annotations.destructiveHint, true);
+  // manage_contact carries delete, so the shared tool stays destructive even for
+  // create/update; its description documents that tradeoff (#58).
+  assert.equal(httpTools.manage_contact.annotations.destructiveHint, true);
+  assert.match(httpTools.manage_contact.description ?? "", /destructiveHint=true for every action/);
+  assert.match(
+    httpTools.manage_contact.description ?? "",
+    /Only action='delete' with confirm=true deletes a contact/
+  );
   assert.notEqual(httpTools.test_webhook.annotations.idempotentHint, true);
   // attach/detach are each other's inverse, so they stay non-destructive — assert
   // it explicitly (cross-transport equality alone wouldn't catch both flipping).
