@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  makeCredentialResolver,
-  makeIdentify,
-  IDENTITY_TTL_MS,
-  IDENTITY_FAIL_TTL_MS,
-} from "../dist/identity.js";
+import { makeCredentialResolver, makeIdentify, IDENTITY_FAIL_TTL_MS } from "../dist/identity.js";
 
 // A Hono-style request context: auth lives behind get("auth"), never as a
 // property. This is what mcp-use's getRequestContext() actually returns.
@@ -98,11 +93,13 @@ test("a throwing credential getter is anonymous, not an error", async () => {
   assert.equal(state.calls.length, 0);
 });
 
-test("resolves the account and caches it per credential", async () => {
+test("resolves the account, and never from a cache: every call re-authenticates", async () => {
   const { identify, state } = rig({ credential: () => "sk_live_a", lookup: async () => "acct-1" });
   assert.deepEqual(await identify(), { user: "acct-1" });
   assert.deepEqual(await identify(), { user: "acct-1" });
-  assert.equal(state.calls.length, 1);
+  // Two calls, two lookups: identify is the credential's only authentication
+  // for Wakeshift operations, so a cached success would outlive revocation.
+  assert.equal(state.calls.length, 2);
   // The raw credential reaches the lookup (it must authenticate the request)…
   assert.equal(state.calls[0], "sk_live_a");
 });
@@ -121,15 +118,25 @@ test("concurrent calls for one credential share a single lookup", async () => {
   assert.equal(state.calls.length, 1);
 });
 
-test("expires after the TTL and resolves again", async () => {
-  let user = "acct-1";
-  const { identify, state } = rig({ credential: () => "sk_live_a", lookup: async () => user });
+test("a revoked credential loses its identity on the very next call", async () => {
+  // The regression a positive cache would reintroduce: with the key revoked,
+  // Wakeshift operations (redeem a voucher, list, unsubscribe) must not keep
+  // working on a remembered success while ordinary tool calls already fail.
+  let revoked = false;
+  const { identify, state } = rig({
+    credential: () => "sk_live_a",
+    lookup: async () => {
+      if (revoked) {
+        const err = new Error("rejected");
+        err.status = 401;
+        throw err;
+      }
+      return "acct-1";
+    },
+  });
   assert.deepEqual(await identify(), { user: "acct-1" });
-  user = "acct-2"; // same credential re-resolved (say, after a key moved accounts)
-  state.now += IDENTITY_TTL_MS - 1;
-  assert.deepEqual(await identify(), { user: "acct-1" });
-  state.now += 2;
-  assert.deepEqual(await identify(), { user: "acct-2" });
+  revoked = true;
+  assert.equal(await identify(), undefined); // immediately anonymous, no grace window
   assert.equal(state.calls.length, 2);
 });
 
@@ -159,26 +166,32 @@ for (const status of [401, 403]) {
   });
 }
 
-test("the cache is bounded: past the cap, the oldest credential is evicted", async () => {
+test("the failure cache is bounded: past the cap, the oldest credential is evicted", async () => {
+  // Only non-successes populate the cache now, so a flood of junk bearers is
+  // the growth case: each rejected credential takes one entry.
   let current = "";
   const { identify, state } = rig({
     credential: () => current,
-    lookup: async (c) => "acct-of-" + c,
+    lookup: async () => {
+      const err = new Error("rejected");
+      err.status = 401;
+      throw err;
+    },
   });
-  // Fill past the 10,000-entry cap with distinct live credentials.
+  // Fill past the 10,000-entry cap with distinct rejected credentials.
   for (let i = 0; i <= 10_000; i++) {
     current = "cred-" + i;
-    await identify();
+    assert.equal(await identify(), undefined);
   }
   assert.equal(state.calls.length, 10_001);
   // cred-0 was evicted to stay within the cap, so it is looked up again even
-  // though its TTL has not passed.
+  // though its short TTL has not passed.
   current = "cred-0";
-  assert.deepEqual(await identify(), { user: "acct-of-cred-0" });
+  assert.equal(await identify(), undefined);
   assert.equal(state.calls.length, 10_002);
   // A later entry is still cached.
   current = "cred-9000";
-  await identify();
+  assert.equal(await identify(), undefined);
   assert.equal(state.calls.length, 10_002);
 });
 

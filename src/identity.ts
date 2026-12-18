@@ -12,8 +12,12 @@
  *
  * The account comes from the backend (GET /v1/me) because OAuth access tokens
  * rotate while the account stays the same: the token itself is not a stable
- * identity. Lookups are cached per credential so events/* requests don't add
- * a backend round trip each time.
+ * identity. A success is NEVER cached: for Wakeshift's own operations
+ * (redeeming a voucher, events/list, unsubscribe) this resolution is the only
+ * authentication the credential gets, so a cached success would keep a
+ * revoked key working until the cache expired. Every call pays one backend
+ * round trip; concurrent calls for one credential share a single in-flight
+ * lookup, and this path is low-traffic by nature.
  *
  * Outcomes map onto the SDK's two identify signals, which behave differently:
  *
@@ -96,13 +100,11 @@ export function makeCredentialResolver(src: CredentialSources): (ctx?: unknown) 
   };
 }
 
-/** How long one credential's resolved account is reused. */
-export const IDENTITY_TTL_MS = 10 * 60_000;
-
 /**
  * How long a non-success (rejected credential, or failed lookup) is held
  * before the next request triggers a fresh lookup. Short on purpose: it only
- * exists to stop a burst from hammering the backend.
+ * exists to stop a burst from hammering the backend. Successes are never
+ * cached (see the header: resolution doubles as authentication).
  */
 export const IDENTITY_FAIL_TTL_MS = 30_000;
 
@@ -126,7 +128,6 @@ export type MakeIdentifyOptions = {
 };
 
 type CacheEntry =
-  | { kind: "user"; user: string; expires: number }
   | { kind: "anonymous"; expires: number }
   | { kind: "failed"; error: unknown; expires: number };
 
@@ -166,7 +167,6 @@ export function makeIdentify(opts: MakeIdentifyOptions): () => Promise<{ user: s
     const at = now();
     const hit = cache.get(key);
     if (hit && hit.expires > at) {
-      if (hit.kind === "user") return { user: hit.user };
       if (hit.kind === "anonymous") return undefined;
       throw hit.error;
     }
@@ -179,9 +179,9 @@ export function makeIdentify(opts: MakeIdentifyOptions): () => Promise<{ user: s
     // its cleanup first and leave a settled promise in `inflight` forever.
     const run = Promise.resolve().then(async () => {
       try {
+        // Not cached: this lookup is the credential's authentication for
+        // Wakeshift operations, so revocation must bite on the next call.
         const user = await opts.lookup(credential);
-        sweep(at);
-        cache.set(key, { kind: "user", user, expires: at + IDENTITY_TTL_MS });
         return { user };
       } catch (err) {
         const status = (err as { status?: unknown })?.status;
