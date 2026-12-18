@@ -2447,8 +2447,10 @@ export function registerTools(
     "Send a test event to your configured webhook and report whether your endpoint accepted it. " +
       "Returns success, the HTTP status your endpoint returned, and any error message.\n\n" +
       "Pass agent_id to choose which agent's test payload to send; this is required when the " +
-      "account has more than one agent. Each call dispatches a real event to your endpoint, so it " +
-      "is not a no-op to repeat.",
+      "account has more than one agent. Pass from/to/message/channel to override the sample " +
+      "payload so your endpoint sees the exact values you want to debug; any you omit are filled " +
+      "from the server's default sample. Each call dispatches a real event to your endpoint, so " +
+      "it is not a no-op to repeat.",
     {
       agent_id: z
         .string()
@@ -2457,12 +2459,39 @@ export function registerTools(
           "Agent ID whose test payload to send. Required when the account has 2+ agents; " +
             "optional for a single-agent account."
         ),
+      from: z
+        .string()
+        .regex(E164_REGEX, "from must be in E.164 format (e.g. +14155551234)")
+        .optional()
+        .describe("Override the sample event's 'from' number (E.164, e.g. +14155551234)."),
+      to: z
+        .string()
+        .regex(E164_REGEX, "to must be in E.164 format (e.g. +14155551234)")
+        .optional()
+        .describe("Override the sample event's 'to' number (E.164, e.g. +14155551234)."),
+      message: z
+        .string()
+        .max(1600, "message must be 1600 characters or fewer")
+        .optional()
+        .describe("Override the sample event's message text (up to 1600 characters)."),
+      channel: z
+        .enum(["sms", "imessage", "mms", "whatsapp", "rcs"])
+        .optional()
+        .describe("Override the sample event's channel. One of sms, imessage, mms, whatsapp, rcs."),
     },
     // Not idempotent: each call sends a fresh external event to the endpoint.
     { openWorldHint: true },
-    async ({ agent_id }) => {
+    async ({ agent_id, from, to, message, channel }) => {
       try {
-        const result = await api.testWebhook(agent_id);
+        // Drop undefined keys so the API client only sends a body when the
+        // caller actually overrode something. With no overrides, the call
+        // stays byte-identical to the previous version.
+        const overrides: { from?: string; to?: string; message?: string; channel?: typeof channel } = {};
+        if (from !== undefined) overrides.from = from;
+        if (to !== undefined) overrides.to = to;
+        if (message !== undefined) overrides.message = message;
+        if (channel !== undefined) overrides.channel = channel;
+        const result = await api.testWebhook(agent_id, overrides);
         const scope = "Webhook";
         // The deployed endpoints return httpStatus/errorMessage; fall back to the
         // older statusCode/error names so either shape formats correctly.

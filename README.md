@@ -231,14 +231,14 @@ Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With
 
 ### Webhooks
 
-`get_webhook`, `set_webhook`, `delete_webhook`, and `list_webhook_deliveries` accept an optional `agent_id` — pass it to manage an agent-specific webhook, omit it for the project-level default. Agent webhooks take priority over project-level. `test_webhook` is different: its `agent_id` only selects which agent's test payload to send (required when the account has 2+ agents), and it always tests the project-level webhook.
+`get_webhook`, `set_webhook`, `delete_webhook`, and `list_webhook_deliveries` accept an optional `agent_id` — pass it to manage an agent-specific webhook, omit it for the project-level default. Agent webhooks take priority over project-level. `test_webhook` is different: its `agent_id` only selects which agent's test payload to send (required when the account has 2+ agents), and it always tests the project-level webhook. You can also pass `from`, `to`, `message`, and `channel` to override the sample event your endpoint receives.
 
 | Tool | Description |
 |------|-------------|
 | `get_webhook` | Get webhook configuration |
 | `set_webhook` | Set a webhook URL for inbound messages and call events |
 | `delete_webhook` | Remove a webhook |
-| `test_webhook` | Send a test event to verify your webhook works. Pass `agent_id` to choose the payload agent (required for 2+ agents) |
+| `test_webhook` | Send a test event to verify your webhook works. Pass `agent_id` to choose the payload agent (required for 2+ agents). Optional `from`/`to` (E.164), `message` (up to 1600 chars), and `channel` (`sms`, `imessage`, `mms`, `whatsapp`, `rcs`) override the sample event |
 | `list_webhook_deliveries` | View delivery history for debugging |
 
 `get_webhook` and `set_webhook` never return the signing secret, for either scope —

@@ -936,14 +936,30 @@ export class AgentPhoneAPI {
     return this.deleteExpectingSuccess("/v1/webhooks");
   }
 
-  async testWebhook(agentId?: string) {
+  async testWebhook(
+    agentId?: string,
+    payload?: {
+      from?: string;
+      to?: string;
+      message?: string;
+      channel?: "sms" | "imessage" | "mms" | "whatsapp" | "rcs";
+    }
+  ) {
     // agentId picks which agent's test payload to send. The API requires it
     // when the account has more than one agent, otherwise it returns 400
     // ("Multiple agents found. Pass ?agentId=..."). Sent as a query param.
     const path = agentId
       ? `/v1/webhooks/test?agentId=${encodeURIComponent(agentId)}`
       : "/v1/webhooks/test";
-    return this.request<WebhookTestResult>("POST", path);
+    // Only send a body when the caller set at least one field to a real
+    // value. An empty object, or one holding only `undefined` fields,
+    // serializes as "{}" and would change the wire format for callers that
+    // don't override the sample payload.
+    const body =
+      payload && Object.values(payload).some((v) => v !== undefined)
+        ? payload
+        : undefined;
+    return this.request<WebhookTestResult>("POST", path, body);
   }
 
   async listWebhookDeliveries(limit = 20, hours?: number) {
