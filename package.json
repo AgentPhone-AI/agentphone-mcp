@@ -12,7 +12,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/bundle.mjs",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "test": "npm run build && node --test test/*.test.mjs",
@@ -47,13 +47,8 @@
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.0",
-    "@wakeshift/sdk": "^0.12.0",
-    "hono": "4.12.34",
-    "mcp-use": "1.34.8",
-    "zod": "^4.6.6"
-  },
+  "comment:dependencies": "Intentionally empty. The published bin is the bundled dist/index.js (see scripts/bundle.mjs), which inlines the stdio runtime deps, so `npx agentphone-mcp` installs nothing and starts cold in <1s. mcp-use + hono are HTTP-only (dynamic import) and live in devDependencies; the Docker self-host image provides them at runtime.",
+  "dependencies": {},
   "overrides": {
     "@hono/node-server": "1.19.15",
     "esbuild": "0.28.1",
@@ -63,8 +58,14 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "@types/node": "^22.0.0",
+    "@wakeshift/sdk": "^0.12.0",
+    "esbuild": "0.28.1",
+    "hono": "4.12.34",
+    "mcp-use": "1.34.8",
     "tsx": "^4.23.12",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "zod": "^4.6.6"
   }
 }
