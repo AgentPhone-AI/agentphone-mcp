@@ -47,6 +47,32 @@ type WebhookDelivery = {
   createdAt: string;
 };
 
+// Shape returned by every webhook GET/POST/PATCH. `events` is the subscribed
+// event types; only those are delivered (live voice-call turns always are).
+type WebhookConfig = {
+  id: string;
+  url: string;
+  secret: string;
+  status: string;
+  contextLimit: number;
+  events: string[];
+  createdAt: string;
+};
+
+// Build a PATCH body from only the fields that were provided, so omitted fields
+// stay unchanged server-side.
+function webhookPatchBody(params: {
+  events?: string[];
+  contextLimit?: number;
+  timeout?: number;
+}): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (params.events !== undefined) body.events = params.events;
+  if (params.contextLimit !== undefined) body.contextLimit = params.contextLimit;
+  if (params.timeout !== undefined) body.timeout = params.timeout;
+  return body;
+}
+
 type WebhookTestResult = {
   success: boolean;
   // The deployed endpoints return httpStatus/errorMessage; the older
@@ -568,34 +594,42 @@ export class AgentPhoneAPI {
   // --- Agent Webhooks ---
 
   async getAgentWebhook(agentId: string) {
-    return this.request<{
-      id: string;
-      url: string;
-      secret: string;
-      status: string;
-      contextLimit: number;
-      createdAt: string;
-    } | null>("GET", `/v1/agents/${pathSegment(agentId)}/webhook`);
+    return this.request<WebhookConfig | null>(
+      "GET",
+      `/v1/agents/${pathSegment(agentId)}/webhook`
+    );
   }
 
   async setAgentWebhook(
     agentId: string,
     url: string,
     contextLimit?: number,
-    timeout?: number
+    timeout?: number,
+    events?: string[]
   ) {
     const body: Record<string, unknown> = { url };
     if (contextLimit !== undefined) body.contextLimit = contextLimit;
     if (timeout !== undefined) body.timeout = timeout;
+    if (events !== undefined) body.events = events;
 
-    return this.request<{
-      id: string;
-      url: string;
-      secret: string;
-      status: string;
-      contextLimit: number;
-      createdAt: string;
-    }>("POST", `/v1/agents/${pathSegment(agentId)}/webhook`, body);
+    return this.request<WebhookConfig>(
+      "POST",
+      `/v1/agents/${pathSegment(agentId)}/webhook`,
+      body
+    );
+  }
+
+  // PATCH edits events/contextLimit/timeout in place: it never changes the URL
+  // or rotates the signing secret (unlike POST), and 404s if no webhook exists.
+  async updateAgentWebhook(
+    agentId: string,
+    params: { events?: string[]; contextLimit?: number; timeout?: number }
+  ) {
+    return this.request<WebhookConfig>(
+      "PATCH",
+      `/v1/agents/${pathSegment(agentId)}/webhook`,
+      webhookPatchBody(params)
+    );
   }
 
   async deleteAgentWebhook(agentId: string) {
@@ -907,29 +941,35 @@ export class AgentPhoneAPI {
   // --- Webhooks ---
 
   async getWebhook() {
-    return this.request<{
-      id: string;
-      url: string;
-      secret: string;
-      status: string;
-      contextLimit: number;
-      createdAt: string;
-    } | null>("GET", "/v1/webhooks");
+    return this.request<WebhookConfig | null>("GET", "/v1/webhooks");
   }
 
-  async setWebhook(url: string, contextLimit?: number, timeout?: number) {
+  async setWebhook(
+    url: string,
+    contextLimit?: number,
+    timeout?: number,
+    events?: string[]
+  ) {
     const body: Record<string, unknown> = { url };
     if (contextLimit !== undefined) body.contextLimit = contextLimit;
     if (timeout !== undefined) body.timeout = timeout;
+    if (events !== undefined) body.events = events;
 
-    return this.request<{
-      id: string;
-      url: string;
-      secret: string;
-      status: string;
-      contextLimit: number;
-      createdAt: string;
-    }>("POST", "/v1/webhooks", body);
+    return this.request<WebhookConfig>("POST", "/v1/webhooks", body);
+  }
+
+  // PATCH edits events/contextLimit/timeout in place: it never changes the URL
+  // or rotates the signing secret (unlike POST), and 404s if no webhook exists.
+  async updateWebhook(params: {
+    events?: string[];
+    contextLimit?: number;
+    timeout?: number;
+  }) {
+    return this.request<WebhookConfig>(
+      "PATCH",
+      "/v1/webhooks",
+      webhookPatchBody(params)
+    );
   }
 
   async deleteWebhook() {

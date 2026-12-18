@@ -649,6 +649,9 @@ test("tools/list is identical across HTTP and stdio transports (tasks#202)", asy
   // webhook replacement are destructive; test_webhook is not idempotent.
   assert.equal(httpTools.update_agent.annotations.destructiveHint, true);
   assert.equal(httpTools.set_webhook.annotations.destructiveHint, true);
+  // update_webhook overwrites the stored event list/limit/timeout (an empty
+  // events array clears every subscription), so it is destructive like set_webhook.
+  assert.equal(httpTools.update_webhook.annotations.destructiveHint, true);
   assert.notEqual(httpTools.test_webhook.annotations.idempotentHint, true);
   // attach/detach are each other's inverse, so they stay non-destructive — assert
   // it explicitly (cross-transport equality alone wouldn't catch both flipping).
