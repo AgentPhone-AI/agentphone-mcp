@@ -15,8 +15,9 @@
  * identity. A success is NEVER cached: for Wakeshift's own operations
  * (redeeming a voucher, events/list, unsubscribe) this resolution is the only
  * authentication the credential gets, so a cached success would keep a
- * revoked key working until the cache expired. Every call pays one backend
- * round trip; concurrent calls for one credential share a single in-flight
+ * revoked key working until the cache expired. Every successful resolution
+ * pays one backend round trip (only non-successes are held briefly, against
+ * bursts); concurrent calls for one credential share a single in-flight
  * lookup, and this path is low-traffic by nature.
  *
  * Outcomes map onto the SDK's two identify signals, which behave differently:
