@@ -160,6 +160,21 @@ require$(paths["/v1/calls/{call_id}/end"]?.post, "missing POST /v1/calls/{call_i
   // code — only that the delete endpoint still exists.
 }
 
+// --- WhatsApp template discovery (list_whatsapp_templates, #125) ---
+{
+  const statusOp = paths["/integrations/whatsapp/status"]?.get;
+  require$(statusOp, "missing GET /integrations/whatsapp/status (list_whatsapp_templates)");
+  const tplPath = "/integrations/whatsapp/{connection_id}/templates";
+  const tplOp = paths[tplPath]?.get;
+  require$(tplOp, `missing GET ${tplPath} (list_whatsapp_templates)`);
+  if (tplOp) {
+    const names = paramNames(tplOp);
+    for (const q of ["name", "status", "category", "language"]) {
+      require$(names.has(q), `GET ${tplPath} no longer accepts query '${q}'`);
+    }
+  }
+}
+
 if (problems.length) {
   console.error(`OpenAPI contract check FAILED against ${OPENAPI_URL}:`);
   for (const p of problems) console.error(`  - ${p}`);

@@ -717,3 +717,149 @@ test("get_call omits end/failure/recording lines when absent", async () => {
   assert.doesNotMatch(r.content[0].text, /Failure reason/);
   assert.doesNotMatch(r.content[0].text, /Recording/);
 });
+
+test("list_whatsapp_templates discovers connections and reports positional array vs named object shapes (#125)", async () => {
+  let seenConn;
+  let seenFilters;
+  const h = harness({
+    getWhatsAppStatus: async () => ({ connected: true, enabled: true, connections: [{ connection_id: "conn_1" }] }),
+    listWhatsAppTemplates: async (connId, filters) => {
+      seenConn = connId;
+      seenFilters = filters;
+      return [
+        {
+          id: "tpl_pos",
+          name: "order_shipped",
+          language: "en_US",
+          status: "APPROVED",
+          category: "UTILITY",
+          components: [{ type: "BODY", text: "Hi {{2}}, order {{1}} shipped." }],
+        },
+        {
+          hsm_id: "tpl_named",
+          name: "welcome",
+          language: "en_US",
+          status: "REJECTED",
+          category: "MARKETING",
+          parameter_format: "NAMED",
+          rejected_reason: "PROMOTIONAL_CONTENT",
+          components: [
+            { type: "HEADER", text: "Hello {{company}}" },
+            { type: "BODY", text: "Thanks {{first_name}}!" },
+          ],
+        },
+      ];
+    },
+  });
+
+  const r = await h.call("list_whatsapp_templates", { status: "APPROVED", category: "UTILITY" });
+  assert.equal(r.isError, undefined);
+  assert.equal(seenConn, "conn_1");
+  assert.deepEqual(seenFilters, { status: "APPROVED", category: "UTILITY", name: undefined, language: undefined });
+  assert.equal(r.structuredContent.total, 2);
+  assert.equal(r.structuredContent.data[0].variablesShape, "array");
+  assert.deepEqual(r.structuredContent.data[0].variables, ["1", "2"]);
+  assert.equal(r.structuredContent.data[1].variablesShape, "object");
+  assert.deepEqual(r.structuredContent.data[1].variables, ["first_name"]);
+  assert.equal(r.structuredContent.data[1].headerVariablesShape, "object");
+  assert.deepEqual(r.structuredContent.data[1].headerVariables, ["company"]);
+  assert.deepEqual(r.structuredContent.data[1].buttonVariables, []);
+  assert.equal(r.structuredContent.data[1].rejectedReason, "PROMOTIONAL_CONTENT");
+  assert.match(r.content[0].text, /variables=\[\{\{1\}\}, \{\{2\}\}\] \(array\)/);
+  assert.match(r.content[0].text, /variables=\{first_name\} \(object\)/);
+});
+
+test("list_whatsapp_templates isolates body shape from header/button placeholders and handles multi/empty connections (#125)", async () => {
+  // connected: true with empty connections list
+  let h = harness({
+    getWhatsAppStatus: async () => ({ connected: true, connections: [] }),
+  });
+  let r = await h.call("list_whatsapp_templates", {});
+  assert.equal(r.structuredContent.connected, true);
+  assert.deepEqual(r.structuredContent.connectionIds, []);
+  assert.equal(r.structuredContent.total, 0);
+
+  // multiple connections + static body with header variable + dynamic button URL
+  const queried = [];
+  h = harness({
+    getWhatsAppStatus: async () => ({
+      connected: true,
+      connections: [{ connection_id: "c1" }, { connection_id: "c2" }],
+    }),
+    listWhatsAppTemplates: async (cid) => {
+      queried.push(cid);
+      if (cid === "c1") {
+        return {
+          templates: [
+            {
+              name: "header_only_var",
+              language: "en_US",
+              status: "APPROVED",
+              category: "UTILITY",
+              components: [
+                { type: "HEADER", format: "TEXT", text: "Hello {{1}}" },
+                { type: "BODY", text: "Static message body." },
+                { type: "BUTTONS", buttons: [{ type: "URL", text: "Track", url: "https://example.com/{{1}}" }] },
+              ],
+            },
+          ],
+        };
+      }
+      return {
+        data: [
+          {
+            name: "second_waba_tpl",
+            language: "es_MX",
+            status: "PENDING",
+            category: "MARKETING",
+            components: [{ type: "BODY", text: "Hola {{1}}" }],
+          },
+        ],
+      };
+    },
+  });
+
+  r = await h.call("list_whatsapp_templates", {});
+  assert.deepEqual(queried, ["c1", "c2"]);
+  assert.equal(r.structuredContent.total, 2);
+  const first = r.structuredContent.data[0];
+  assert.equal(first.variablesShape, "none", "header/button vars must not distort body variablesShape");
+  assert.deepEqual(first.variables, []);
+  assert.equal(first.headerVariablesShape, "array");
+  assert.deepEqual(first.headerVariables, ["1"]);
+  assert.deepEqual(first.buttonVariables, ["1"]);
+  assert.match(r.content[0].text, /no variables; header_variables=\[\{\{1\}\}\] \(array\); button_url_variables=\[\{\{1\}\}\]/);
+  assert.equal(r.structuredContent.data[1].connectionId, "c2");
+});
+
+test("list_whatsapp_templates rejects empty connection_id instead of querying all connections", async () => {
+  const h = harness({});
+  assert.equal(h.schema("list_whatsapp_templates").connection_id.safeParse("").success, false);
+});
+
+test("list_whatsapp_templates skips status lookup when connection_id is supplied and handles disconnected accounts", async () => {
+  let statusCalls = 0;
+  let h = harness({
+    getWhatsAppStatus: async () => {
+      statusCalls += 1;
+      return { connected: false, connections: [] };
+    },
+  });
+  let r = await h.call("list_whatsapp_templates", {});
+  assert.equal(statusCalls, 1);
+  assert.equal(r.structuredContent.connected, false);
+  assert.equal(r.structuredContent.total, 0);
+
+  statusCalls = 0;
+  h = harness({
+    getWhatsAppStatus: async () => {
+      statusCalls += 1;
+      return { connected: true, connections: [] };
+    },
+    listWhatsAppTemplates: async (cid) => ({ data: [{ name: "ping", language: "en_US", status: "APPROVED", category: "UTILITY", components: [{ type: "BODY", text: "Hi!" }] }] }),
+  });
+  r = await h.call("list_whatsapp_templates", { connection_id: "conn_explicit" });
+  assert.equal(statusCalls, 0);
+  assert.equal(r.structuredContent.data[0].connectionId, "conn_explicit");
+  assert.equal(r.structuredContent.data[0].variablesShape, "none");
+});

@@ -208,6 +208,7 @@ const TOOL_META: Record<string, ToolMeta> = {
   delete_webhook: { title: "Delete Webhook", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   test_webhook: { title: "Test Webhook", readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   list_webhook_deliveries: { title: "List Webhook Deliveries", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  list_whatsapp_templates: { title: "List WhatsApp Templates", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
 // One authoritative annotation set per tool, identical on HTTP and stdio: the
