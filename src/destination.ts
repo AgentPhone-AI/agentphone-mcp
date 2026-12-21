@@ -1,10 +1,9 @@
 // Whether an outbound SMS destination is held to US A2P 10DLC registration.
 //
-// Mirrors the backend send gate (send_gate.bandwidth_campaign_required): 10DLC
-// is a US-carrier regime, so only US destinations need the number on an
-// approved campaign. Canadian and other non-US destinations are sendable
-// without one. Unknown/unparseable +1 numbers fail closed (treated as US),
-// matching the backend.
+// 10DLC is a US-carrier regime. The one supported non-US texting case is
+// Canada-to-Canada, so only Canadian (+1 CA area code) destinations are
+// exempt. Everything else, including other countries and unknown/malformed
+// numbers, is treated as needing registration (fail closed).
 
 // Canadian NANP area codes (CNAC). Kept in sync with libphonenumber's CA region,
 // which is what the backend's get_destination_country uses.
@@ -20,7 +19,6 @@ const CANADIAN_AREA_CODES = new Set([
 /** True when texting `e164` requires US A2P 10DLC registration. */
 export function requiresUsRegistration(e164: string): boolean {
   const digits = e164.replace(/[^\d]/g, "");
-  if (!e164.startsWith("+1")) return false; // non-NANP: never 10DLC
-  if (digits.length !== 11) return true; // malformed +1: fail closed like the backend
+  if (!e164.startsWith("+1") || digits.length !== 11) return true; // only Canada is exempt; fail closed
   return !CANADIAN_AREA_CODES.has(digits.slice(1, 4));
 }

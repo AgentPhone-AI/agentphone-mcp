@@ -1025,26 +1025,26 @@ export function registerTools(
         warnings.push("Inbound calls are disabled on this number (outbound calling is unaffected).");
       }
 
-      // 10DLC only gates US destinations (the backend send gate lets Canadian and
-      // other non-US destinations through without a campaign). With a known
-      // non-US recipient, registration gaps are informational, not blockers.
+      // 10DLC only gates US destinations; the supported exempt case is texting
+      // Canadian numbers. With a known Canadian recipient, registration gaps
+      // are informational, not blockers.
       const usDestination = to_number === undefined ? undefined : requiresUsRegistration(to_number);
 
       if (smsRelevant) {
         if (number.outboundSms === "registration_required") {
           if (usDestination === false) {
             warnings.push(
-              `This number isn't registered for texting US numbers, but ${to_number} is not a US number, so SMS to it works now.`,
+              `This number isn't registered for texting US numbers, but ${to_number} is a Canadian number, so SMS to it works now.`,
             );
           } else if (channel === "sms") {
             blockers.push(
               usDestination
-                ? "Texting US numbers requires A2P 10DLC registration on this number."
-                : "Texting US numbers requires A2P 10DLC registration on this number. Canadian and other non-US destinations can be texted now.",
+                ? `This number can only text Canadian numbers until A2P 10DLC registration is approved, so SMS to ${to_number} will be blocked.`
+                : "Texting US numbers requires A2P 10DLC registration on this number. Canadian numbers can be texted now.",
             );
             nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           } else {
-            warnings.push("Outbound SMS to US numbers requires A2P 10DLC registration on this number; a general send may use iMessage, but US SMS will fail. Canadian and other non-US destinations can be texted now.");
+            warnings.push("Outbound SMS to US numbers requires A2P 10DLC registration on this number; a general send may use iMessage, but US SMS will fail. Canadian numbers can be texted now.");
             nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           }
         } else if (number.outboundSms === "activating" && usDestination !== false) {

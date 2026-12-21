@@ -14,8 +14,8 @@ test("Canadian destinations do not (mirrors the backend send gate)", () => {
   assert.equal(requiresUsRegistration("+16045551234"), false); // Vancouver
 });
 
-test("non-NANP destinations do not", () => {
-  assert.equal(requiresUsRegistration("+447700900123"), false);
+test("non-Canadian international destinations are not exempt (only CA-to-CA is supported)", () => {
+  assert.equal(requiresUsRegistration("+447700900123"), true);
 });
 
 test("malformed +1 numbers fail closed", () => {
