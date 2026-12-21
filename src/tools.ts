@@ -1060,7 +1060,7 @@ export function registerTools(
             warnings.push(`A2P registration is not approved (${detail}). US SMS may fail until it is.`);
             nextSteps.push("Complete A2P/10DLC registration (see /register).");
           }
-        } else if (registerFailed) {
+        } else if (registerFailed && usDestination !== false) {
           warnings.push("Could not read A2P registration status; US SMS compliance is unverified.");
         }
       }
