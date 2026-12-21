@@ -260,6 +260,8 @@ Retrieve the secret from the AgentPhone dashboard to verify webhook signatures.
 
 ## Development
 
+`overrides` in `package.json` constrains selected transitive dependencies for security and alignment; `comment:overrides` there records why each entry exists and when it can be removed.
+
 ```bash
 git clone https://github.com/AgentPhone-AI/agentphone-mcp.git
 cd agentphone-mcp
