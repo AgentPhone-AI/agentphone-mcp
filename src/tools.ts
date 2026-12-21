@@ -864,7 +864,7 @@ export function registerTools(
         const content = [
           body ? `body: "${body}"` : null,
           media.length ? `media: ${media.join(", ")}` : null,
-          interactive.length ? `${interactive[0]}: ${JSON.stringify((buttons ?? list ?? cta ?? template))}` : null,
+          interactive.length ? `${interactive[0]}: ${JSON.stringify({ buttons, list, cta, template }[interactive[0] as "buttons" | "list" | "cta" | "template"])}` : null,
         ].filter(Boolean).join("\n  ") || "(empty message)";
         return confirmationPreview(
           `This will send a ${channelLabel} message to ${dest}:\n  ${content}`
