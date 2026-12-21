@@ -2373,7 +2373,7 @@ export function registerTools(
       try {
         const types = await api.listWebhookEventTypes();
         const lines = types.map(
-          (t) => `  ${t.event}${t.default ? " (default on)" : ""} — ${t.description}`
+          (t) => `  ${t.label} (${t.event}; default ${t.default ? "on" : "off"}) — ${t.description}`
         );
         return ok(
           `Webhook event types:\n${lines.join("\n")}`,

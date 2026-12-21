@@ -280,8 +280,9 @@ test("list_webhook_event_types returns the catalog from the API", async () => {
   const result = await h.call("list_webhook_event_types", {});
   assert.notEqual(result.isError, true);
   assert.deepEqual(result.structuredContent.eventTypes, types);
-  assert.match(result.content[0].text, /agent\.message \(default on\)/);
-  assert.match(result.content[0].text, /agent\.typing/);
+  // Text output carries label, event name, and an explicit on/off for every row.
+  assert.match(result.content[0].text, /Message \(agent\.message; default on\)/);
+  assert.match(result.content[0].text, /Typing \(agent\.typing; default off\)/);
 });
 
 test("a 404 from update_webhook points to set_webhook, and names list_agents only for agent scope", async () => {
