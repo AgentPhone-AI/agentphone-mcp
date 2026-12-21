@@ -66,6 +66,10 @@ function makeStub(overrides = {}) {
     deleteContact: async () => ({ success: true }),
     getWebhook: async () => webhook,
     setWebhook: async () => webhook,
+    updateWebhook: async () => webhook,
+    listWebhookEventTypes: async () => [
+      { event: "agent.message", label: "Message", description: "Inbound message", default: true },
+    ],
     deleteWebhook: async () => ({ success: true }),
     testWebhook: async () => ({ success: true, httpStatus: 200, errorMessage: null }),
     listWebhookDeliveries: async () => ({ data: [delivery], hasMore: false, total: 1 }),
@@ -129,6 +133,8 @@ const ARGS = {
   get_usage: {},
   get_webhook: {},
   set_webhook: { url: "https://example.com/hook" },
+  update_webhook: { events: ["agent.message"] },
+  list_webhook_event_types: {},
   delete_webhook: {},
   test_webhook: {},
   list_webhook_deliveries: {},
@@ -678,7 +684,7 @@ test("create_agent and update_agent forward prompt/greeting/voicemail unchanged 
 
 test("registered tools and OUTPUT_SCHEMAS are the same set (no drift)", () => {
   const registered = new Set(harness(makeStub()).names());
-  assert.equal(registered.size, 33);
+  assert.equal(registered.size, 35);
   for (const name of registered) assert.ok(OUTPUT_SCHEMAS[name], `tool ${name} has no output schema`);
   for (const name of Object.keys(OUTPUT_SCHEMAS)) assert.ok(registered.has(name), `output schema ${name} has no tool`);
 });

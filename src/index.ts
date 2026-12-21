@@ -205,8 +205,10 @@ const TOOL_META: Record<string, ToolMeta> = {
   get_usage: { title: "Get Usage", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   get_webhook: { title: "Get Webhook", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   set_webhook: { title: "Set Webhook", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  update_webhook: { title: "Update Webhook", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   delete_webhook: { title: "Delete Webhook", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   test_webhook: { title: "Test Webhook", readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  list_webhook_event_types: { title: "List Webhook Event Types", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   list_webhook_deliveries: { title: "List Webhook Deliveries", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 };
 
