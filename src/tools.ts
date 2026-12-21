@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { AgentPhoneAPI, ApiError, withSubAccount } from "./api.js";
 import { watchNumber, WATCH_TTL, WATCH_TTL_SECONDS } from "./wakeshift.js";
+import { requiresUsRegistration } from "./destination.js";
 import type { WatchRegistrar } from "./backend-watches.js";
 
 type ToolResult = {
@@ -1024,28 +1025,42 @@ export function registerTools(
         warnings.push("Inbound calls are disabled on this number (outbound calling is unaffected).");
       }
 
+      // 10DLC only gates US destinations (the backend send gate lets Canadian and
+      // other non-US destinations through without a campaign). With a known
+      // non-US recipient, registration gaps are informational, not blockers.
+      const usDestination = to_number === undefined ? undefined : requiresUsRegistration(to_number);
+
       if (smsRelevant) {
         if (number.outboundSms === "registration_required") {
-          if (channel === "sms") {
-            blockers.push("Outbound SMS requires A2P 10DLC registration on this number.");
+          if (usDestination === false) {
+            warnings.push(
+              `This number isn't registered for texting US numbers, but ${to_number} is not a US number, so SMS to it works now.`,
+            );
+          } else if (channel === "sms") {
+            blockers.push(
+              usDestination
+                ? "Texting US numbers requires A2P 10DLC registration on this number."
+                : "Texting US numbers requires A2P 10DLC registration on this number. Canadian and other non-US destinations can be texted now.",
+            );
+            nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           } else {
-            warnings.push("Outbound SMS on this number requires A2P 10DLC registration; a general send may use iMessage, but US SMS will fail.");
+            warnings.push("Outbound SMS to US numbers requires A2P 10DLC registration on this number; a general send may use iMessage, but US SMS will fail. Canadian and other non-US destinations can be texted now.");
+            nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           }
-          nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
-        } else if (number.outboundSms === "activating") {
+        } else if (number.outboundSms === "activating" && usDestination !== false) {
           warnings.push("Outbound SMS is still activating on this number; US SMS may fail until it reports 'enabled'.");
         }
 
         // Account-level A2P compliance. Match the exact successful statuses so a
         // negative status like "inactive" or "not_approved" still warns.
         const COMPLIANT = new Set(["approved", "active", "registered", "verified", "completed"]);
-        if (register) {
+        if (register && usDestination !== false) {
           if (!COMPLIANT.has(String(register.campaign_status).toLowerCase())) {
             const detail = register.issue?.message || register.stage || register.campaign_status;
             warnings.push(`A2P registration is not approved (${detail}). US SMS may fail until it is.`);
             nextSteps.push("Complete A2P/10DLC registration (see /register).");
           }
-        } else if (registerFailed) {
+        } else if (registerFailed && usDestination !== false) {
           warnings.push("Could not read A2P registration status; US SMS compliance is unverified.");
         }
       }
