@@ -18,7 +18,6 @@ const CANADIAN_AREA_CODES = new Set([
 
 /** True when texting `e164` requires US A2P 10DLC registration. */
 export function requiresUsRegistration(e164: string): boolean {
-  const digits = e164.replace(/[^\d]/g, "");
-  if (!e164.startsWith("+1") || digits.length !== 11) return true; // only Canada is exempt; fail closed
-  return !CANADIAN_AREA_CODES.has(digits.slice(1, 4));
+  if (!/^\+1\d{10}$/.test(e164)) return true; // only well-formed Canadian numbers are exempt; fail closed
+  return !CANADIAN_AREA_CODES.has(e164.slice(2, 5));
 }

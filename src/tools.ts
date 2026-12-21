@@ -1044,7 +1044,7 @@ export function registerTools(
             );
             nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           } else {
-            warnings.push("Outbound SMS to US numbers requires A2P 10DLC registration on this number; a general send may use iMessage, but US SMS will fail. Canadian numbers can be texted now.");
+            warnings.push("Outbound SMS to non-Canadian numbers requires A2P 10DLC registration on this number; a general send may use iMessage, but SMS to non-Canadian numbers will fail. Canadian numbers can be texted now.");
             nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           }
         } else if (number.outboundSms === "activating" && usDestination !== false) {

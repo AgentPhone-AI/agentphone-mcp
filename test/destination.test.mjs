@@ -20,4 +20,6 @@ test("non-Canadian international destinations are not exempt (only CA-to-CA is s
 
 test("malformed +1 numbers fail closed", () => {
   assert.equal(requiresUsRegistration("+1416"), true);
+  assert.equal(requiresUsRegistration("+1 416-572-9683"), true); // punctuation: not strict E.164
+  assert.equal(requiresUsRegistration("+1416572968x"), true);
 });
