@@ -271,6 +271,19 @@ test("get_webhook surfaces the subscribed events", async () => {
   assert.deepEqual(result.structuredContent.events, WEBHOOK.events);
 });
 
+test("list_webhook_event_types returns the catalog from the API", async () => {
+  const types = [
+    { event: "agent.message", label: "Message", description: "Inbound message", default: true },
+    { event: "agent.typing", label: "Typing", description: "Typing indicator", default: false },
+  ];
+  const h = harness({ listWebhookEventTypes: async () => types });
+  const result = await h.call("list_webhook_event_types", {});
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent.eventTypes, types);
+  assert.match(result.content[0].text, /agent\.message \(default on\)/);
+  assert.match(result.content[0].text, /agent\.typing/);
+});
+
 test("a 404 from update_webhook points to set_webhook, and names list_agents only for agent scope", async () => {
   // Project scope: a 404 can only mean no webhook exists, so just set_webhook.
   const project = harness({

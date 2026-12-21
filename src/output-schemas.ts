@@ -533,6 +533,24 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
 
   update_webhook: z.object(webhookFields).passthrough().describe("The updated webhook (signing secret always masked; retrieve it from the dashboard)."),
 
+  list_webhook_event_types: z
+    .object({
+      eventTypes: z
+        .array(
+          z
+            .object({
+              event: z.string().describe("Event type name, e.g. agent.message."),
+              label: z.string().describe("Human-readable label."),
+              description: z.string().describe("What the event means."),
+              default: z.boolean().describe("Whether it is delivered to a new webhook by default."),
+            })
+            .passthrough()
+        )
+        .describe("The deliverable webhook event types."),
+    })
+    .passthrough()
+    .describe("The catalog of webhook event types you can subscribe to."),
+
   delete_webhook: z
     .object({ success: z.boolean().describe("Whether the delete succeeded.") })
     .passthrough()

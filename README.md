@@ -165,7 +165,7 @@ The optional anonymous mode instead uses the configured server API key.
 - **Greetings and prompts are sent as provided.** The connector passes your greeting, topic, system prompt, opening line, and voicemail to the API as you write them, without adding wording of its own. You are responsible for any AI self-identification your use case or jurisdiction requires — put it in the greeting or the agent's instructions (e.g. a greeting that opens with "Hi, I'm Jordan's AI assistant calling to confirm your appointment").
 - **No audio is exposed.** Voice synthesis happens only inside live calls; no tool returns audio files or call recordings. (`list_voices` includes a static voice-sample `preview_audio_url`, which is a library clip, not call audio.)
 
-## All Tools (34)
+## All Tools (35)
 
 ### Account
 
@@ -240,6 +240,7 @@ Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With
 | `update_webhook` | Change which events are delivered (or context limit / timeout) without rotating the secret |
 | `delete_webhook` | Remove a webhook |
 | `test_webhook` | Send a test event to verify your webhook works. Pass `agent_id` to choose the payload agent (required for 2+ agents) |
+| `list_webhook_event_types` | List the event types you can subscribe to (names + defaults) |
 | `list_webhook_deliveries` | View delivery history for debugging |
 
 `get_webhook` and `set_webhook` never return the signing secret, for either scope —

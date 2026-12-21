@@ -972,6 +972,15 @@ export class AgentPhoneAPI {
     );
   }
 
+  // The catalog of deliverable event types, with labels, descriptions, and which
+  // are on by default. A bare JSON array (no { data } wrapper). Lets clients
+  // enumerate valid `events` values instead of hard-coding them.
+  async listWebhookEventTypes() {
+    return this.request<
+      { event: string; label: string; description: string; default: boolean }[]
+    >("GET", "/v1/webhooks/event-types");
+  }
+
   async deleteWebhook() {
     return this.deleteExpectingSuccess("/v1/webhooks");
   }

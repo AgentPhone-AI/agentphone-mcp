@@ -2346,11 +2346,12 @@ export function registerTools(
   // ============================================================
 
   // Shared reference for the `events` selector, reused across tool descriptions.
+  // The valid names are not hard-coded here on purpose: the set evolves on the
+  // server, so point callers at list_webhook_event_types to enumerate them.
   const WEBHOOK_EVENTS_DOC =
-    "Event types to deliver. On by default: agent.message, agent.call_started, " +
-    "agent.call_ended, agent.reaction, agent.contact_shared, number.released. " +
-    "Off by default (opt in): agent.message_failed, agent.message_delivered " +
-    "(fires on every successful send, so it is noisy). Live voice-call turns are " +
+    "Event types to deliver. Call list_webhook_event_types for the valid names " +
+    "and which are on by default. Omit this to keep the defaults on a new webhook " +
+    "(or the current selection on an existing one). Live voice-call turns are " +
     "always delivered regardless of this list, so an empty list [] silences " +
     "everything else. An agent's webhook that omits an event drops it rather than " +
     "falling back to the project-level webhook.";
@@ -2359,6 +2360,30 @@ export function registerTools(
     .array(z.string())
     .optional()
     .describe(WEBHOOK_EVENTS_DOC);
+
+  server.tool(
+    "list_webhook_event_types",
+    "List the webhook event types you can subscribe to, with a label, a " +
+      "description, and whether each is delivered by default. Use these names for " +
+      "the events parameter of set_webhook and update_webhook. Live voice-call " +
+      "turns are always delivered and are not listed here.",
+    {},
+    { readOnlyHint: true, idempotentHint: true },
+    async () => {
+      try {
+        const types = await api.listWebhookEventTypes();
+        const lines = types.map(
+          (t) => `  ${t.event}${t.default ? " (default on)" : ""} — ${t.description}`
+        );
+        return ok(
+          `Webhook event types:\n${lines.join("\n")}`,
+          { eventTypes: types }
+        );
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
 
   server.tool(
     "get_webhook",
