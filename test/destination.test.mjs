@@ -14,10 +14,12 @@ test("Canadian destinations do not (mirrors the backend send gate)", () => {
   assert.equal(requiresUsRegistration("+16045551234"), false); // Vancouver
 });
 
-test("non-NANP destinations do not", () => {
-  assert.equal(requiresUsRegistration("+447700900123"), false);
+test("non-Canadian international destinations are not exempt (only CA-to-CA is supported)", () => {
+  assert.equal(requiresUsRegistration("+447700900123"), true);
 });
 
 test("malformed +1 numbers fail closed", () => {
   assert.equal(requiresUsRegistration("+1416"), true);
+  assert.equal(requiresUsRegistration("+1 416-572-9683"), true); // punctuation: not strict E.164
+  assert.equal(requiresUsRegistration("+1416572968x"), true);
 });
