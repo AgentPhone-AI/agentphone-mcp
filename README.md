@@ -184,7 +184,7 @@ Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With
 | Tool | Description |
 |------|-------------|
 | `list_numbers` | List all phone numbers in your account |
-| `buy_number` | Purchase a new phone number with optional `area_code` and `agent_id` |
+| `buy_number` | Purchase a new phone number with optional `area_code` and `agent_id`. Requires `confirm=true` |
 
 ### SMS
 
