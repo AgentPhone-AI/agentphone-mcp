@@ -212,7 +212,7 @@ function failureNote(m: {
   failureReason?: string | null;
   errorCode?: string | null;
 }): string {
-  if (m.status !== "failed" && !m.failureReason) return "";
+  if (m.status !== "failed" && !m.failureReason && !m.errorCode) return "";
   const reason = [m.failureReason, m.errorCode ? `code ${m.errorCode}` : null].filter(Boolean).join(", ");
   return reason ? ` [FAILED: ${reason}]` : " [FAILED]";
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { z } from "zod";
 import { AgentPhoneAPI } from "../dist/api.js";
 import { OUTPUT_SCHEMAS } from "../dist/output-schemas.js";
 import { registerTools } from "../dist/tools.js";
@@ -60,8 +61,18 @@ for (const [tool, args, respond] of TOOLS) {
   });
 }
 
-test("conversation history includes the error code", async () => {
-  const [tool, args, respond] = TOOLS[2];
-  const text = await run(tool, args, respond({ status: "failed", failureReason: "Blocked by carrier", errorCode: "30007" }));
-  assert.match(text, /\[FAILED: Blocked by carrier, code 30007\]/);
+for (const [tool, args, respond] of TOOLS.slice(1)) {
+  test(`${tool} includes the error code, even when it is the only sign of failure`, async () => {
+    const both = await run(tool, args, respond({ status: "failed", failureReason: "Blocked by carrier", errorCode: "30007" }));
+    assert.match(both, /\[FAILED: Blocked by carrier, code 30007\]/);
+    const codeOnly = await run(tool, args, respond({ errorCode: "30007" }));
+    assert.match(codeOnly, /\[FAILED: code 30007\]/);
+  });
+}
+
+test("the output schemas declare the delivery fields", () => {
+  for (const [tool, field] of [["get_messages", "data"], ["get_conversation", "messages"], ["get_conversation_messages", "data"]]) {
+    const schema = JSON.stringify(z.toJSONSchema(OUTPUT_SCHEMAS[tool].shape[field]));
+    for (const name of ["status", "failureReason", "errorCode"]) assert.match(schema, new RegExp(`"${name}":`), `${tool}.${name}`);
+  }
 });
