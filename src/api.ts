@@ -264,6 +264,8 @@ export class AgentPhoneAPI {
         from_?: string | null;
         to: string;
         body: string;
+        status?: string | null;
+        failureReason?: string | null;
         receivedAt: string;
       }>;
       hasMore: boolean;
@@ -831,6 +833,9 @@ export class AgentPhoneAPI {
         fromNumber: string;
         toNumber: string;
         direction: string;
+        status?: string | null;
+        failureReason?: string | null;
+        errorCode?: string | null;
         receivedAt: string;
       }>;
     }>(
@@ -858,6 +863,9 @@ export class AgentPhoneAPI {
         fromNumber: string;
         toNumber: string;
         direction: string;
+        status?: string | null;
+        failureReason?: string | null;
+        errorCode?: string | null;
         receivedAt: string;
       }>;
       hasMore: boolean;

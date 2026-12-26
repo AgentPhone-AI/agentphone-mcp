@@ -204,6 +204,19 @@ function pageFooter(
     : "\n\nMore results exist, but the API did not return a next cursor. Narrow the range with before/after; note that time filters can omit messages that share a page boundary.";
 }
 
+// Delivery failure for one line of message history. send_message only reports that
+// the API accepted a message; the carrier's verdict arrives later, on the message
+// itself, so without this a failed send reads exactly like a delivered one.
+function failureNote(m: {
+  status?: string | null;
+  failureReason?: string | null;
+  errorCode?: string | null;
+}): string {
+  if (m.status !== "failed" && !m.failureReason) return "";
+  const reason = [m.failureReason, m.errorCode ? `code ${m.errorCode}` : null].filter(Boolean).join(", ");
+  return reason ? ` [FAILED: ${reason}]` : " [FAILED]";
+}
+
 // Optional per-call controls shared by make_call and make_conversation_call,
 // forwarded to POST /v1/calls. Each is omitted from the request when unset so the
 // backend default stands.
@@ -1217,7 +1230,7 @@ export function registerTools(
         }
 
         const formatted = result.data
-          .map((m) => `[${m.receivedAt}] ${m.from ?? "unknown"} → ${m.to ?? "unknown"}: ${m.body}`)
+          .map((m) => `[${m.receivedAt}] ${m.from ?? "unknown"} → ${m.to ?? "unknown"}: ${m.body}${failureNote(m)}`)
           .join("\n");
 
         const footer = pageFooter(result, `Call get_messages again with the same number_id and`);
@@ -2076,7 +2089,7 @@ export function registerTools(
         let messages = "No messages.";
         if (result.messages && result.messages.length > 0) {
           messages = result.messages
-            .map((m) => `[${m.receivedAt}] ${m.fromNumber}: ${m.body}`)
+            .map((m) => `[${m.receivedAt}] ${m.fromNumber}: ${m.body}${failureNote(m)}`)
             .join("\n");
         }
 
@@ -2127,7 +2140,7 @@ export function registerTools(
         }
 
         const formatted = result.data
-          .map((m) => `[${m.receivedAt}] ${m.direction} ${m.fromNumber} → ${m.toNumber}: ${m.body}`)
+          .map((m) => `[${m.receivedAt}] ${m.direction} ${m.fromNumber} → ${m.toNumber}: ${m.body}${failureNote(m)}`)
           .join("\n");
 
         const footer = pageFooter(result, `Call get_conversation_messages again with the same conversation_id and`);
