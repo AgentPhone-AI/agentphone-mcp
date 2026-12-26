@@ -467,7 +467,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
 
   get_conversation_messages: z
     .object({
-      data: z.array(messageEntry).describe("Messages in the conversation, newest first."),
+      data: z.array(messageEntry).describe("One page of the conversation's messages, oldest first within the page."),
       ...listMeta,
       nextCursor,
     })
