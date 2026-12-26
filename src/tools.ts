@@ -2104,7 +2104,8 @@ export function registerTools(
     "Page through a conversation's full message history, identified by its conversation ID. Unlike " +
       "get_conversation (which returns the conversation detail with only a bounded tail of recent " +
       "messages), this reaches arbitrarily far back: pass the nextCursor from one response as cursor " +
-      "on the next. Results are newest first; before/after are optional time filters only.",
+      "on the next. Each page is oldest first, so the newest message on a page is its last; following " +
+      "the cursor moves to older pages. before/after are optional time filters only.",
     {
       conversation_id: z.string().describe("The ID of the conversation whose messages you want, from list_conversations."),
       limit: z
@@ -2629,9 +2630,9 @@ export function registerTools(
         .default(20)
         .describe("How many of the most recent deliveries to return. If omitted, the 20 most recent are returned."),
       hours: z
-        .number().int().min(1)
+        .number().int().min(1).max(168)
         .optional()
-        .describe("Project-level history only: include deliveries from the last N hours. Cannot be combined with agent_id. If omitted, deliveries are returned regardless of age."),
+        .describe("Project-level history only: include deliveries from the last N hours, up to 168 (7 days). Cannot be combined with agent_id. If omitted, deliveries are returned regardless of age."),
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ agent_id, limit, hours }) => {
