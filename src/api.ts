@@ -9,7 +9,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 // The sub-account the current tool call acts on, if any. A parent account's
 // credential may act on one of its sub-accounts by sending X-Sub-Account-Id;
-// the backend checks the caller is that sub-account's parent (403 otherwise).
+// the backend checks the caller is that sub-account's parent, or already is that
+// sub-account (403 otherwise).
 // Bound per tool call (see registerTools) so concurrent calls never share it.
 const subAccountScope = new AsyncLocalStorage<string | undefined>();
 
@@ -1013,6 +1014,9 @@ export class AgentPhoneAPI {
         createdAt: string;
       }>;
       total: number;
+      // The account the credential acts on; parentAccountId is set when it is
+      // itself a sub-account. Absent on backends that predate the field.
+      currentAccount?: { id: string; name: string | null; parentAccountId: string | null; createdAt: string };
     }>("GET", `/v1/sub-accounts?limit=${limit}&offset=${offset}`);
   }
 

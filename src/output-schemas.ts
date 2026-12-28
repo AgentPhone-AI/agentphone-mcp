@@ -405,7 +405,19 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
             })
             .passthrough()
         )
-        .describe("Sub-accounts on this page."),
+        .describe("Sub-accounts on this page. Only the connected account when it is itself a sub-account."),
+      currentAccount: z
+        .object({
+          id: z.string().describe("The connected account's ID."),
+          name: z.string().nullable().describe("The connected account's name."),
+          parentAccountId: z
+            .string()
+            .nullable()
+            .describe("Set when the connected account is itself a sub-account; omit sub_account_id in that case."),
+        })
+        .passthrough()
+        .optional()
+        .describe("The account this connection acts on when sub_account_id is omitted."),
       ...listMeta,
     })
     .passthrough()
