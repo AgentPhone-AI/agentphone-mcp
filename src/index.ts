@@ -85,7 +85,7 @@ const instructionsFor = (watchMessages: boolean): string => [
   "",
   "Sub-accounts: an account can have sub-accounts, each with its own agents and numbers. " +
     "list_sub_accounts lists them. To work in one, pass its ID as sub_account_id to any other tool " +
-    "(start with account_overview); without it, tools act on the main account.",
+    "(start with account_overview); without it, tools act on the connected account.",
   "",
   "Setup: create_agent makes an agent (the entity that owns numbers and handles calls and texts). " +
     "buy_number provisions a number — a paid purchase that spends account balance and requires " +

@@ -3,6 +3,7 @@ import test from "node:test";
 import { z } from "zod";
 import { registerTools, withSubAccountOption } from "../dist/tools.js";
 import { AgentPhoneAPI } from "../dist/api.js";
+import { OUTPUT_SCHEMAS } from "../dist/output-schemas.js";
 
 // Drive the real handlers against the real API client with fetch stubbed, so
 // the test sees the exact headers each tool call sends.
@@ -157,5 +158,49 @@ test("a buy_number preview without a sub-account does not mention sub_account_id
     assert.equal(r.structuredContent.confirmationRequired, true);
     assert.equal("sub_account_id" in r.structuredContent, false);
     assert.doesNotMatch(r.content.at(-1).text, /sub_account_id/);
+  });
+});
+
+// A connection authorized while the dashboard was switched into a sub-account
+// is bound to that sub-account. The API still lists the whole family, but every
+// ID except its own 403s, so the tool must not hand the others out (AGE-308).
+const own = { id: "sub_1", name: "Personal-Internal", parentAccountId: "acc_1", createdAt: "t" };
+const sibling = { id: "sub_2", name: "Sibling", parentAccountId: "acc_1", createdAt: "t" };
+
+test("a sub-account connection lists only itself and says to omit sub_account_id", async () => {
+  // Its own row is on another page: the answer must not depend on paging.
+  await withFetch(() => ({ data: [sibling], total: 2, currentAccount: own }), async () => {
+    const r = await harness().call("list_sub_accounts", { limit: 1 });
+    assert.deepEqual(r.structuredContent, { data: [own], total: 1, hasMore: false, currentAccount: own });
+    assert.doesNotMatch(r.content[0].text, /sub_2|Sibling/);
+    assert.match(r.content[0].text, /already scoped to sub-account "Personal-Internal" \(sub_1\)\. Omit sub_account_id/);
+    assert.equal(OUTPUT_SCHEMAS.list_sub_accounts.safeParse(r.structuredContent).success, true);
+  });
+});
+
+test("a sub-account connection with no account name still lists itself", async () => {
+  await withFetch(() => ({ data: [], total: 1, currentAccount: { ...own, name: null } }), async () => {
+    const r = await harness().call("list_sub_accounts", {});
+    assert.equal(r.structuredContent.data[0].name, "Sub-account");
+    assert.doesNotMatch(r.content[0].text, /"null"/);
+    assert.equal(OUTPUT_SCHEMAS.list_sub_accounts.safeParse(r.structuredContent).success, true);
+  });
+});
+
+test("a sub-account connection's second page is empty", async () => {
+  await withFetch(() => ({ data: [], total: 2, currentAccount: own }), async () => {
+    const r = await harness().call("list_sub_accounts", { offset: 5 });
+    assert.deepEqual(r.structuredContent.data, []);
+    assert.equal(r.structuredContent.hasMore, false);
+  });
+});
+
+test("a main-account connection still lists every sub-account", async () => {
+  const currentAccount = { id: "acc_1", name: null, parentAccountId: null, createdAt: "t" };
+  await withFetch(() => ({ data: [own, sibling], total: 2, currentAccount }), async () => {
+    const r = await harness().call("list_sub_accounts", {});
+    assert.deepEqual(r.structuredContent, { data: [own, sibling], total: 2, hasMore: false, currentAccount });
+    assert.doesNotMatch(r.content[0].text, /already scoped/);
+    assert.equal(OUTPUT_SCHEMAS.list_sub_accounts.safeParse(r.structuredContent).success, true);
   });
 });

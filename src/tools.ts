@@ -253,8 +253,8 @@ function buildCallControls(args: {
 // Every tool except list_sub_accounts accepts an optional sub_account_id. When
 // set, the call acts on that sub-account instead of the authenticated account:
 // each API request carries X-Sub-Account-Id, and the backend checks the caller
-// is the sub-account's parent (403 otherwise). Added here, in one place, so no
-// tool can be registered without it.
+// is the sub-account's parent, or already is that sub-account (403 otherwise).
+// Added here, in one place, so no tool can be registered without it.
 const SUB_ACCOUNT_EXEMPT = new Set(["list_sub_accounts"]);
 
 function subAccountField() {
@@ -265,9 +265,9 @@ function subAccountField() {
       .max(200)
       .optional()
       .describe(
-        "Act on this sub-account instead of the main account. Use an ID from list_sub_accounts. " +
-          "Omit to act on the main account. IDs returned while acting on a sub-account (agents, " +
-          "numbers, calls, conversations) belong to it, so pass the same sub_account_id when using them."
+        "Act on this sub-account instead of the connected account. Use an ID from list_sub_accounts. " +
+          "Omit to act on the connected account, including when that is itself a sub-account. " +
+          "IDs returned while acting on a sub-account (agents, numbers, calls, conversations) belong to it, so pass the same sub_account_id when using them."
       ),
   };
 }
@@ -301,7 +301,7 @@ export function withSubAccountOption(server: ToolRegistrar): ToolRegistrar {
           const texts = result.content ?? [];
           const last = texts[texts.length - 1];
           if (last?.type === "text") {
-            last.text += `\n\nThis preview is scoped to sub-account ${sub_account_id}: the confirming call MUST include sub_account_id="${sub_account_id}" too, or it will act on the main account.`;
+            last.text += `\n\nThis preview is scoped to sub-account ${sub_account_id}: the confirming call MUST include sub_account_id="${sub_account_id}" too, or it will act on the connected account.`;
           }
           result.structuredContent = { ...structured, sub_account_id };
         }
@@ -511,7 +511,8 @@ export function registerTools(
     "List the sub-accounts under your account. A sub-account has its own agents, numbers, " +
       "conversations, and calls, separate from the main account. To work in one, pass its ID as " +
       "sub_account_id to any other tool (e.g. account_overview, list_numbers, send_message). " +
-      "Returns each sub-account's ID and name.",
+      "Returns each sub-account's ID and name, and currentAccount: the account you are connected to. " +
+      "If that is itself a sub-account, it is the only one returned: omit sub_account_id.",
     {
       limit: z
         .number().int().min(1).max(100)
@@ -526,6 +527,21 @@ export function registerTools(
     async ({ limit, offset }) => {
       try {
         const result = await api.listSubAccounts(limit, offset);
+        // A credential bound to a sub-account can act only on itself, but the
+        // API lists the whole family. Return just the usable one, so agents
+        // aren't handed sibling IDs that every other tool answers with a 403.
+        if (result.currentAccount?.parentAccountId) {
+          // Account names are nullable; a listed sub-account's name is not.
+          const current = { ...result.currentAccount, name: result.currentAccount.name ?? "Sub-account" };
+          const own = { data: offset === 0 ? [current] : [], total: 1, hasMore: false, currentAccount: current };
+          return ok(
+            `${JSON.stringify(own, null, 2)}\n\nThis connection is already scoped to sub-account ` +
+              `"${current.name}" (${current.id}). Omit sub_account_id: every tool acts on it. To reach the main ` +
+              "account or its other sub-accounts, the user must connect with the main account instead (OAuth: " +
+              "reconnect and choose the main account on the authorization screen; API key: use the main account's key).",
+            own
+          );
+        }
         const hasMore = offset + result.data.length < result.total;
         const structured = { ...result, hasMore };
         const footer = hasMore
