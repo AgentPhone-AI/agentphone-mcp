@@ -530,14 +530,15 @@ export function registerTools(
         // A credential bound to a sub-account can act only on itself, but the
         // API lists the whole family. Return just the usable one, so agents
         // aren't handed sibling IDs that every other tool answers with a 403.
-        const current = result.currentAccount;
-        if (current?.parentAccountId) {
+        if (result.currentAccount?.parentAccountId) {
+          // Account names are nullable; a listed sub-account's name is not.
+          const current = { ...result.currentAccount, name: result.currentAccount.name ?? "Sub-account" };
           const own = { data: offset === 0 ? [current] : [], total: 1, hasMore: false, currentAccount: current };
           return ok(
             `${JSON.stringify(own, null, 2)}\n\nThis connection is already scoped to sub-account ` +
               `"${current.name}" (${current.id}). Omit sub_account_id: every tool acts on it. To reach the main ` +
               "account or its other sub-accounts, the user must connect with the main account instead (OAuth: " +
-              "switch the AgentPhone dashboard to the main account, then reconnect; API key: use the main account's key).",
+              "reconnect and choose the main account on the authorization screen; API key: use the main account's key).",
             own
           );
         }
