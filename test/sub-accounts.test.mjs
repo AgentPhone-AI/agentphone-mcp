@@ -178,6 +178,15 @@ test("a sub-account connection lists only itself and says to omit sub_account_id
   });
 });
 
+test("a sub-account connection with no account name still lists itself", async () => {
+  await withFetch(() => ({ data: [], total: 1, currentAccount: { ...own, name: null } }), async () => {
+    const r = await harness().call("list_sub_accounts", {});
+    assert.equal(r.structuredContent.data[0].name, "Sub-account");
+    assert.doesNotMatch(r.content[0].text, /"null"/);
+    assert.equal(OUTPUT_SCHEMAS.list_sub_accounts.safeParse(r.structuredContent).success, true);
+  });
+});
+
 test("a sub-account connection's second page is empty", async () => {
   await withFetch(() => ({ data: [], total: 2, currentAccount: own }), async () => {
     const r = await harness().call("list_sub_accounts", { offset: 5 });
