@@ -179,7 +179,7 @@ The optional anonymous mode instead uses the configured server API key.
 
 Every tool except `list_sub_accounts` accepts an optional `sub_account_id`. With it, the tool acts on that sub-account (its agents, numbers, messages, and calls) instead of the account you signed in with. This works with OAuth and with API keys: the server sends the ID as the `X-Sub-Account-Id` header, and the API only allows it when your account is the sub-account's parent.
 
-If you connected a sub-account itself, the connection is scoped to it: `list_sub_accounts` returns only that sub-account, and you can omit `sub_account_id`. To reach the main account or its other sub-accounts, reconnect and choose the main account on the authorization screen. (A backend that doesn't return `currentAccount` yet lists every sub-account instead, but the connection can still act only on its own.)
+If you connected a sub-account itself, the connection is scoped to it: `list_sub_accounts` returns only that sub-account, and you can omit `sub_account_id`. To reach the main account or its other sub-accounts, reconnect and choose the main account on the authorization screen (OAuth), or use the main account's API key. (A backend that doesn't return `currentAccount` yet lists every sub-account instead, but the connection can still act only on its own.)
 
 ### Phone Numbers
 
