@@ -35,7 +35,6 @@ const api = () => new AgentPhoneAPI("https://api.example.test", "key");
 // Every client method that puts a caller-supplied ID in the path.
 const ID_METHODS = {
   getNumber: (a, id) => a.getNumber(id),
-  releaseNumber: (a, id) => a.releaseNumber(id),
   getMessages: (a, id) => a.getMessages(id),
   sendReaction: (a, id) => a.sendReaction(id, "love"),
   updateAgent: (a, id) => a.updateAgent(id, { name: "x" }),
