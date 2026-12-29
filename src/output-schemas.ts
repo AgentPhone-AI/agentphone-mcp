@@ -497,7 +497,13 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
     .passthrough()
     .describe("A page of saved contacts."),
 
-  create_contact: z.object(contactFields).passthrough().describe("The saved contact."),
+  // A successful create always returns the full contact (ContactResponse), and the
+  // tool points the caller at its id for manage_contact, so those fields are required.
+  create_contact: z
+    .object(contactFields)
+    .required({ id: true, phoneNumber: true, name: true, createdAt: true, updatedAt: true })
+    .passthrough()
+    .describe("The saved contact."),
 
   manage_contact: z
     .object({

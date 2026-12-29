@@ -989,7 +989,7 @@ test("get_call accepts documented phoneNumberId: null", async () => {
 
 test("create_contact saves a contact and is not destructive; manage_contact no longer creates (#58)", async () => {
   let created;
-  const h = harness(makeStub({ createContact: async (p) => { created = p; return { id: "ct_1", name: p.name, phoneNumber: p.phoneNumber }; } }));
+  const h = harness(makeStub({ createContact: async (p) => { created = p; return { id: "ct_1", name: p.name, phoneNumber: p.phoneNumber, email: null, notes: p.notes, createdAt: "t", updatedAt: "t" }; } }));
   const r = await h.call("create_contact", { phone_number: "+14155550123", name: "Jo", notes: "met at expo" });
   assert.equal(r.isError, undefined);
   assert.deepEqual(created, { phoneNumber: "+14155550123", name: "Jo", email: undefined, notes: "met at expo" });
@@ -1000,4 +1000,7 @@ test("create_contact saves a contact and is not destructive; manage_contact no l
 
   await assert.rejects(() => h.call("manage_contact", { action: "create", phone_number: "+14155550123", name: "Jo" }));
   await assert.rejects(() => h.call("manage_contact", { action: "update", name: "Jo" }), undefined, "contact_id is required");
+  await assert.rejects(() => h.call("manage_contact", { action: "delete", contact_id: "" }), undefined, "an empty contact_id can't preview a delete");
+  assert.equal(OUTPUT_SCHEMAS.create_contact.safeParse({}).success, false, "an empty create result is not a valid contact");
+  assert.equal(OUTPUT_SCHEMAS.create_contact.safeParse({ id: "ct_1", phoneNumber: "+1", name: "Jo", createdAt: "t", updatedAt: "t" }).success, true, "email/notes stay optional");
 });
