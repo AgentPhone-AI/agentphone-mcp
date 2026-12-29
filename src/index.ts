@@ -163,7 +163,8 @@ if (httpMode) {
 //                     guidance, overwrite counts; reversibility alone is not
 //                     enough). So: sends/transactions that can't be undone
 //                     (buy_number, send_message, calls); deletes (delete_agent,
-//                     delete_webhook, manage_contact, which can delete);
+//                     delete_webhook, manage_contact, which updates or
+//                     deletes; create_contact only adds, so it stays false);
 //                     update_conversation (metadata:null clears data);
 //                     update_agent (overwrites config, can clear transfer/
 //                     voicemail); and set_webhook (replaces the configured
@@ -201,7 +202,8 @@ const TOOL_META: Record<string, ToolMeta> = {
   get_conversation_messages: { title: "Get Conversation Messages", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   update_conversation: { title: "Update Conversation", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   list_contacts: { title: "List Contacts", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-  manage_contact: { title: "Manage Contact", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  create_contact: { title: "Create Contact", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  manage_contact: { title: "Update or Delete Contact", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   get_usage: { title: "Get Usage", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   get_webhook: { title: "Get Webhook", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   set_webhook: { title: "Set Webhook", readOnlyHint: false, destructiveHint: true, openWorldHint: false },

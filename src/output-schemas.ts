@@ -497,6 +497,8 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
     .passthrough()
     .describe("A page of saved contacts."),
 
+  create_contact: z.object(contactFields).passthrough().describe("The saved contact."),
+
   manage_contact: z
     .object({
       ...contactFields,
@@ -504,7 +506,7 @@ export const OUTPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
       confirmationRequired: z.boolean().optional().describe("True when a delete only previewed (confirm was not true); re-call with confirm=true to delete."),
     })
     .passthrough()
-    .describe("The saved contact (create/update), a success flag (delete), or a confirmation-required preview."),
+    .describe("The updated contact, a success flag (delete), or a confirmation-required preview."),
 
   get_usage: z
     .object({
