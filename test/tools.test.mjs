@@ -836,5 +836,7 @@ test("agent language is restricted to the API's supported codes", async () => {
     await assert.rejects(() => h.call(tool, { ...base, language: "klingon" }), undefined, `${tool} rejects an unknown code`);
     const ok = await h.call(tool, { ...base, language: "es-419" });
     assert.notEqual(ok.isError, true, `${tool} accepts a supported code`);
+    const sent = h.calls.at(-1).args[tool === "create_agent" ? 0 : 1];
+    assert.equal(sent.language, "es-419", `${tool} forwards the language to the API`);
   }
 });
