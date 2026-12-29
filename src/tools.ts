@@ -2248,6 +2248,7 @@ export function registerTools(
         .describe("Which operation to run: update an existing contact, or delete one (delete is permanent and needs confirm=true)."),
       contact_id: z
         .string()
+        .min(1)
         .describe("ID of the contact to act on, from list_contacts or create_contact."),
       phone_number: z
         .string()
