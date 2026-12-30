@@ -44,3 +44,8 @@ test("make_conversation_call arms only the ordinary request timeout (#192)", asy
   );
   assert.equal(delay, 30_000);
 });
+
+test("buy_number outwaits a slow carrier order and the API's 60s ingress cutoff", async () => {
+  const delay = await abortDelayFor((api) => api.buyNumber("US"));
+  assert.equal(delay, 70_000);
+});

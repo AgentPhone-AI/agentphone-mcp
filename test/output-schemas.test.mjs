@@ -202,6 +202,27 @@ test("timeouts: outcome-unknown for mutations, safe retry for reads (#198)", asy
   assert.doesNotMatch(r.content[0].text, /UNKNOWN/);
 });
 
+test("gateway timeouts (504): outcome-unknown for a purchase, safe retry for reads", async () => {
+  // The gateway can cut a purchase off while the API goes on to complete it.
+  let h = harness(makeStub({ buyNumber: async () => { throw new ApiError(504, "POST", "/v1/numbers", "Gateway Time-out"); } }));
+  let r = await h.call("buy_number", { country: "US", confirm: true });
+  assert.equal(r.isError, true);
+  assert.match(r.content[0].text, /outcome is UNKNOWN/);
+  assert.match(r.content[0].text, /Do NOT blindly retry/);
+
+  // A 503 is the API saying nothing was charged, so its own advice stands.
+  h = harness(makeStub({ buyNumber: async () => { throw new ApiError(503, "POST", "/v1/numbers", "Nothing was charged. Retry in a few seconds."); } }));
+  r = await h.call("buy_number", { country: "US", confirm: true });
+  assert.equal(r.isError, true);
+  assert.match(r.content[0].text, /Nothing was charged\. Retry in a few seconds\./);
+  assert.doesNotMatch(r.content[0].text, /UNKNOWN/);
+
+  h = harness(makeStub({ getCall: async () => { throw new ApiError(504, "GET", "/v1/calls/call_1", "Gateway Time-out"); } }));
+  r = await h.call("get_call", { call_id: "call_1" });
+  assert.match(r.content[0].text, /retry, or pass a longer timeout/);
+  assert.doesNotMatch(r.content[0].text, /UNKNOWN/);
+});
+
 test("get_messages follows the cursor across identical-timestamp pages with no gaps (#196)", async () => {
   // Two pages whose messages all share the SAME timestamp — the exact case a
   // before/after time filter cannot page reliably. Following nextCursor must

@@ -78,9 +78,11 @@ function err(error: unknown): ToolResult {
     let hint = "";
     switch (error.status) {
       case 0:
-        // A timeout on a non-GET is an ambiguous mutation: the server may or may
-        // not have applied it, so never advise a blind retry (it could duplicate
-        // a send, charge or create). Reads are safe to retry.
+      case 504:
+        // A timeout on a non-GET is an ambiguous mutation, whether we gave up
+        // (0) or the API's gateway did (504): the server may or may not have
+        // applied it, so never advise a blind retry (it could duplicate a send,
+        // charge or create). Reads are safe to retry.
         hint =
           error.method !== "GET"
             ? " The request timed out, so the outcome is UNKNOWN — the action may or may not have" +
