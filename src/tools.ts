@@ -1066,7 +1066,13 @@ export function registerTools(
             nextSteps.push("Register the brand/campaign for 10DLC (see /register) before sending US SMS.");
           }
         } else if (number.outboundSms === "activating" && usDestination !== false) {
-          warnings.push("Outbound SMS is still activating on this number; US SMS may fail until it reports 'enabled'.");
+          // The API rejects US SMS from a line the carrier is still setting up, so
+          // this is as hard a stop for an SMS send as a missing registration.
+          const activating =
+            "This number is still being set up with the carrier, so SMS to US numbers will be rejected for now. " +
+            "Texting unlocks automatically once setup finishes.";
+          (channel === "sms" ? blockers : warnings).push(activating);
+          nextSteps.push("Wait and run check_readiness again before sending US SMS. There is nothing to register or change.");
         }
 
         // Account-level A2P compliance. Match the exact successful statuses so a

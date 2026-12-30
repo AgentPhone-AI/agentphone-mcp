@@ -632,6 +632,37 @@ test("check_readiness reports ready and the documented blocker states (tasks#199
   assert.ok(r.structuredContent.warnings.some((w) => /10DLC/.test(w)));
 });
 
+test("check_readiness: a number the carrier is still setting up is not ready for US SMS", async () => {
+  const num = { id: "num_1", phoneNumber: "+14155550123", country: "US", status: "active", type: "local", agentId: "agt_1", outboundSms: "activating", inboundCallsEnabled: true, whatsappEnabled: false };
+  const approved = { campaign_status: "approved", message: "ok", stage: null, issue: null, sub_account_id: null };
+  const h = harness(makeStub({ getNumber: async () => num, getRegisterStatus: async () => approved }));
+  const setup = /still being set up with the carrier/;
+
+  // An approved campaign doesn't make the line sendable: the API still 403s.
+  for (const args of [{ channel: "sms" }, { channel: "sms", to_number: "+14155550199" }]) {
+    const r = await h.call("check_readiness", { number_id: "num_1", ...args });
+    assert.equal(r.structuredContent.ready, false);
+    assert.ok(r.structuredContent.blockers.some((b) => setup.test(b)));
+    assert.match(r.content[0].text, /NOT READY/);
+    assert.match(r.content[0].text, /unlocks automatically/);
+  }
+
+  // Canadian recipients aren't gated, so SMS to them is ready with no setup note.
+  let r = await h.call("check_readiness", { number_id: "num_1", channel: "sms", to_number: "+14165550199" });
+  assert.equal(r.structuredContent.ready, true);
+  assert.doesNotMatch(r.content[0].text, setup);
+
+  // A general check still passes (calls work) but says US SMS will be rejected.
+  r = await h.call("check_readiness", { number_id: "num_1" });
+  assert.equal(r.structuredContent.ready, true);
+  assert.ok(r.structuredContent.warnings.some((w) => setup.test(w) && /will be rejected/.test(w)));
+
+  // Voice doesn't use SMS.
+  r = await h.call("check_readiness", { number_id: "num_1", channel: "voice" });
+  assert.equal(r.structuredContent.ready, true);
+  assert.doesNotMatch(r.content[0].text, setup);
+});
+
 test("outbound tools require per-action confirmation before contacting anyone (directory review)", async () => {
   // make_call: preview without confirm, no API call; executes with confirm.
   let placed = 0;
