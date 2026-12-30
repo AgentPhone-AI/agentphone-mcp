@@ -165,7 +165,13 @@ export class AgentPhoneAPI {
       if (e instanceof Error && e.name === "AbortError") {
         throw new ApiError(0, method, path, `Request timed out after ${timeout}ms`);
       }
-      throw e;
+      if (e instanceof ApiError) throw e;
+      // The connection dropped, or the reply couldn't be read. fetch only says
+      // "fetch failed" and keeps the reason in `cause`. Report it as status 0,
+      // like a timeout, so err() knows the server may have done the work.
+      const { message, cause } = e as Error & { cause?: { message?: string; code?: string } };
+      const reason = redactSecrets(cause?.message || cause?.code || message);
+      throw new ApiError(0, method, path, `No usable response from the AgentPhone API (${reason})`);
     } finally {
       clearTimeout(timer);
     }
