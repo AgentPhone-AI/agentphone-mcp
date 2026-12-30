@@ -72,22 +72,15 @@ function ok(text: string, structuredContent?: Record<string, unknown>): ToolResu
     : { content: [{ type: "text", text }] };
 }
 
-function err(error: unknown): ToolResult {
+// `safeToRepeat` marks a write that is a no-op the second time (end_call), so its
+// caller is not told to hold back while a call is still running.
+function err(error: unknown, { safeToRepeat = false } = {}): ToolResult {
   if (error instanceof ApiError) {
     const base = error.detail;
     let hint = "";
     switch (error.status) {
       case 0:
-        // A timeout on a non-GET is an ambiguous mutation: the server may or may
-        // not have applied it, so never advise a blind retry (it could duplicate
-        // a send, charge or create). Reads are safe to retry.
-        hint =
-          error.method !== "GET"
-            ? " The request timed out, so the outcome is UNKNOWN — the action may or may not have" +
-              " taken effect. Do NOT blindly retry, which could duplicate it. Check the current" +
-              " state first (e.g. the matching list_* or get_* tool), then retry only if it did" +
-              " not apply."
-            : " Request timed out — retry, or pass a longer timeout if the tool supports one.";
+        hint = " This is safe to repeat — retry, or pass a longer timeout if the tool supports one.";
         break;
       case 401:
         hint = " The supplied credential was rejected. Check the bearer token (HTTP) or AGENTPHONE_API_KEY (stdio).";
@@ -109,6 +102,17 @@ function err(error: unknown): ToolResult {
           ? ` Rate limited — wait ${error.retryAfter} (per Retry-After) before trying again.`
           : " Rate limited — wait a moment and try again.";
         break;
+    }
+    // A timeout, lost connection or 5xx on a write can follow a request that
+    // went through, so never advise a blind retry (it could duplicate a send,
+    // charge or create). Reads are safe to retry.
+    const noAnswer = error.status === 0 || error.status >= 500;
+    if (noAnswer && error.method !== "GET" && !safeToRepeat) {
+      hint =
+        " The outcome is UNKNOWN — the action may or may not have taken effect. Do NOT blindly" +
+        " retry, which could duplicate it. Check the current state first (e.g. the matching" +
+        " list_* or get_* tool), then retry only if it did not apply. A missing record does not" +
+        " prove that it did not.";
     }
     return { content: [{ type: "text", text: base + hint }], isError: true };
   }
@@ -1439,7 +1443,7 @@ export function registerTools(
         const status = result.status ? ` Status: ${result.status}.` : "";
         return ok(`Call ${call_id} ended.${status}`, result);
       } catch (e) {
-        return err(e);
+        return err(e, { safeToRepeat: true });
       }
     }
   );
