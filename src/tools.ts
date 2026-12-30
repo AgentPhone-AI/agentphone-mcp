@@ -1072,7 +1072,7 @@ export function registerTools(
             "This number is still being set up with the carrier, so SMS to US numbers will be rejected for now. " +
             "Texting unlocks automatically once setup finishes.";
           (channel === "sms" ? blockers : warnings).push(activating);
-          nextSteps.push("Wait and run check_readiness again before sending US SMS. There is nothing to register or change.");
+          nextSteps.push("Wait for carrier setup to finish on its own, then run check_readiness again before sending US SMS.");
         }
 
         // Account-level A2P compliance. Match the exact successful statuses so a

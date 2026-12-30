@@ -652,10 +652,12 @@ test("check_readiness: a number the carrier is still setting up is not ready for
   assert.equal(r.structuredContent.ready, true);
   assert.doesNotMatch(r.content[0].text, setup);
 
-  // A general check still passes (calls work) but says US SMS will be rejected.
-  r = await h.call("check_readiness", { number_id: "num_1" });
-  assert.equal(r.structuredContent.ready, true);
-  assert.ok(r.structuredContent.warnings.some((w) => setup.test(w) && /will be rejected/.test(w)));
+  // General and iMessage checks still pass but say US SMS will be rejected.
+  for (const args of [{}, { channel: "imessage" }]) {
+    r = await h.call("check_readiness", { number_id: "num_1", ...args });
+    assert.equal(r.structuredContent.ready, true);
+    assert.ok(r.structuredContent.warnings.some((w) => setup.test(w) && /will be rejected/.test(w)));
+  }
 
   // Voice doesn't use SMS.
   r = await h.call("check_readiness", { number_id: "num_1", channel: "voice" });

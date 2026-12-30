@@ -194,7 +194,7 @@ If you connected a sub-account itself, the connection is scoped to it: `list_sub
 |------|-------------|
 | `send_message` | Send SMS, iMessage, or WhatsApp. **Requires `confirm=true`** (previews first — every message is individually authorized by the user). Supports media, threaded replies (`reply_to_message_id`), iMessage effects (`send_style`), existing groups (`to_number`) or new groups (`recipients`), and WhatsApp interactive content (`channel=whatsapp` with `buttons`/`list`/`cta`/`template`) |
 | `check_capabilities` | Check which channels a phone number can receive (iMessage / SMS / RCS) before sending |
-| `check_readiness` | Check a number is ready before sending/calling: active + assigned + channel-capable are hard blockers, as is a number the carrier is still setting up when checking US SMS; A2P/10DLC registration and recipient reachability are warnings. Returns `ready`, blockers, warnings, and next steps (credit/concurrency are enforced at send time, not pre-checkable) |
+| `check_readiness` | Check a number is ready before sending/calling: active + assigned + channel-capable are hard blockers. For an explicit US SMS check, missing A2P/10DLC registration on the number or unfinished carrier setup also blocks; otherwise those, account registration status and recipient reachability are warnings. Returns `ready`, blockers, warnings, and next steps (credit/concurrency are enforced at send time, not pre-checkable) |
 | `get_messages` | Get messages for a specific number. Page older history with `cursor` (from `nextCursor`); `before`/`after` are optional time filters. |
 | `list_conversations` | List SMS conversations. Pass `agent_id` to filter by agent. |
 | `get_conversation` | Get a conversation with a bounded tail of recent messages |
