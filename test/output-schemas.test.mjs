@@ -213,6 +213,8 @@ test("gateway timeouts (504): outcome-unknown for a purchase, safe retry for rea
   // A 503 is the API saying nothing was charged, so its own advice stands.
   h = harness(makeStub({ buyNumber: async () => { throw new ApiError(503, "POST", "/v1/numbers", "Nothing was charged. Retry in a few seconds."); } }));
   r = await h.call("buy_number", { country: "US", confirm: true });
+  assert.equal(r.isError, true);
+  assert.match(r.content[0].text, /Nothing was charged\. Retry in a few seconds\./);
   assert.doesNotMatch(r.content[0].text, /UNKNOWN/);
 
   h = harness(makeStub({ getCall: async () => { throw new ApiError(504, "GET", "/v1/calls/call_1", "Gateway Time-out"); } }));
