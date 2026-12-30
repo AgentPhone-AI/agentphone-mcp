@@ -105,6 +105,12 @@ function applyCallControls(body: Record<string, unknown>, opts?: CallControls): 
   if (opts.callScreeningPurpose !== undefined) body.callScreeningPurpose = opts.callScreeningPurpose;
 }
 
+// A purchase waits for the carrier to finish the number order, which can take most
+// of a minute when the carrier is slow. The API's ingress cuts requests at 60s, so
+// waiting past that means we hear the real outcome instead of giving up on a
+// number that is then provisioned and charged.
+const BUY_NUMBER_TIMEOUT_MS = 70_000;
+
 export class AgentPhoneAPI {
   private baseUrl: string;
   // A static key, or a getter resolved per request (used when the credential
@@ -233,7 +239,7 @@ export class AgentPhoneAPI {
       status: string;
       agentId: string | null;
       createdAt: string;
-    }>("POST", "/v1/numbers", { country, agentId, areaCode });
+    }>("POST", "/v1/numbers", { country, agentId, areaCode }, BUY_NUMBER_TIMEOUT_MS);
   }
 
   async releaseNumber(numberId: string) {
