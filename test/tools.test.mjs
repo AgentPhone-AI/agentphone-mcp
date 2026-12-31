@@ -172,7 +172,7 @@ test("send_message still sends a plain message", async () => {
 
 test("call tool descriptions say greetings are sent as provided, not that the connector adds a disclosure", () => {
   const h = harness();
-  for (const name of ["make_call", "make_conversation_call"]) {
+  for (const name of ["make_call"]) {
     const d = h.describe(name);
     assert.doesNotMatch(d, /prepends|disclosure logic|AI identity instructions/i, `${name} must not claim it adds disclosure`);
     assert.match(d, /as you provide|as-is/i, `${name} says input is sent as provided`);
@@ -348,20 +348,18 @@ test("media-only messages keep media and sender selection", async () => {
   assert.deepEqual(h.calls[0].args[0].mediaUrls, ["https://example.com/a.png"]);
 });
 
-test("both call tools forward the greeting (and topic) to the API unchanged", async (t) => {
-  for (const tool of ["make_call", "make_conversation_call"]) {
+test("make_call forwards the greeting (and topic) to the API unchanged, in both modes", async (t) => {
+  for (const topic of [undefined, "Confirm the appointment"]) {
     for (const greeting of [undefined, "", "   ", "Hi Sam"]) {
-      await t.test(`${tool} ${JSON.stringify(greeting)}`, async () => {
-        const method = tool === "make_call" ? "makeCall" : "makeConversationCall";
+      await t.test(`topic=${JSON.stringify(topic)} greeting=${JSON.stringify(greeting)}`, async () => {
+        const method = topic ? "makeConversationCall" : "makeCall";
         const h = harness({ [method]: async () => ({ id: "c_1", fromNumber: "+14155550000", toNumber: "+14155551234", status: "queued" }) });
-        const result = await h.call(tool, { agent_id: "agt_1", to_number: "+14155551234", topic: "Confirm the appointment", initial_greeting: greeting, confirm: true });
+        const result = await h.call("make_call", { agent_id: "agt_1", to_number: "+14155551234", topic, initial_greeting: greeting, confirm: true });
         assert.notEqual(result.isError, true);
+        assert.equal(h.calls[0].name, method, "topic selects the AI conversation endpoint; no topic, the webhook one");
         const args = h.calls[0].args;
-        const actualGreeting = args[tool === "make_call" ? 2 : 3];
-        assert.equal(actualGreeting, greeting, "greeting is forwarded verbatim (no added wording, no trimming)");
-        if (tool === "make_conversation_call") {
-          assert.equal(args[2], "Confirm the appointment", "topic is forwarded as the system prompt unchanged");
-        }
+        assert.equal(args[topic ? 3 : 2], greeting, "greeting is forwarded verbatim (no added wording, no trimming)");
+        if (topic) assert.equal(args[2], topic, "topic is forwarded as the system prompt unchanged");
       });
     }
   }
@@ -382,7 +380,7 @@ test("masking hides all non-prefix bytes for short and unprefixed secrets", asyn
 
 test("field descriptions reflect pass-through greetings and make no disclosure/compliance promises", () => {
   const h = harness();
-  const fields = h.schema("make_conversation_call");
+  const fields = h.schema("make_call");
   assert.match(fields.initial_greeting.description, /used as-is|sent to the API/i);
   assert.doesNotMatch(fields.topic.description, /identity instructions|always enforce|locked/i);
   for (const name of ["create_agent", "update_agent"]) {
@@ -734,9 +732,9 @@ test("wait_for_speaker sends an empty greeting on make_call", async () => {
   assert.equal(h.calls.at(-1).args[2], "", "empty greeting => backend waits for the callee");
 });
 
-test("wait_for_speaker on make_conversation_call: empty greeting, topic forwarded as the system prompt", async () => {
+test("wait_for_speaker on make_call with a topic: empty greeting, topic forwarded as the system prompt", async () => {
   const h = harness({ makeConversationCall: async () => ({ id: "c_1", fromNumber: "+1", toNumber: "+2", status: "queued" }) });
-  await h.call("make_conversation_call", { agent_id: "a", to_number: "+14155551234", topic: "appointment survey", wait_for_speaker: true, confirm: true });
+  await h.call("make_call", { agent_id: "a", to_number: "+14155551234", topic: "appointment survey", wait_for_speaker: true, confirm: true });
   const args = h.calls.at(-1).args; // (agentId, toNumber, systemPrompt, greeting, ...)
   assert.equal(args[3], "", "greeting empty when wait_for_speaker");
   assert.equal(args[2], "appointment survey", "topic forwarded as the system prompt, unchanged");
@@ -750,18 +748,18 @@ test("make_call preview reflects wait_for_speaker (silent) vs the provided greet
   assert.match(withGreeting.content[0].text, /opens with: "Hi there"/);
 });
 
-test("make_conversation_call rejects an empty topic before placing a call", async () => {
+test("make_call rejects an empty topic before placing a call", async () => {
   const h = harness({ makeConversationCall: async () => ({ id: "c", fromNumber: "+1", toNumber: "+2", status: "queued" }) });
-  await assert.rejects(() => h.call("make_conversation_call", { agent_id: "a", to_number: "+14155551234", topic: "", confirm: true }));
+  await assert.rejects(() => h.call("make_call", { agent_id: "a", to_number: "+14155551234", topic: "", confirm: true }));
   assert.deepEqual(h.calls, [], "no call placed with an empty objective");
 });
 
-test("an empty greeting previews as silent (matches the backend wait-for-speaker), for both call tools", async () => {
+test("an empty greeting previews as silent (matches the backend wait-for-speaker), in both make_call modes", async () => {
   const mc = harness({ makeCall: async () => CALL_RESULT });
   const mcall = await mc.call("make_call", { agent_id: "a", to_number: "+14155551234", initial_greeting: "" });
   assert.match(mcall.content[0].text, /waits silently for the person to speak/i);
   const cc = harness({ makeConversationCall: async () => ({ id: "c", fromNumber: "+1", toNumber: "+2", status: "queued" }) });
-  const ccall = await cc.call("make_conversation_call", { agent_id: "a", to_number: "+14155551234", topic: "survey", initial_greeting: "" });
+  const ccall = await cc.call("make_call", { agent_id: "a", to_number: "+14155551234", topic: "survey", initial_greeting: "" });
   assert.match(ccall.content[0].text, /waits silently for the person to speak/i);
 });
 
@@ -807,4 +805,38 @@ test("get_call omits end/failure/recording lines when absent", async () => {
   assert.doesNotMatch(r.content[0].text, /End reason/);
   assert.doesNotMatch(r.content[0].text, /Failure reason/);
   assert.doesNotMatch(r.content[0].text, /Recording/);
+});
+
+test("make_call: a topic places an AI conversation call, no topic a webhook call", async () => {
+  const h = harness({
+    makeCall: async () => CALL_RESULT,
+    makeConversationCall: async () => CALL_RESULT,
+  });
+  const preview = await h.call("make_call", { agent_id: "a", to_number: "+14155551234", topic: "a quick survey" });
+  assert.match(preview.content[0].text, /autonomous AI phone call.*"a quick survey"/s);
+  assert.deepEqual(h.calls, [], "preview places nothing");
+  await h.call("make_call", { agent_id: "a", to_number: "+14155551234", topic: "a quick survey", confirm: true });
+  await h.call("make_call", { agent_id: "a", to_number: "+14155551234", confirm: true });
+  assert.deepEqual(h.calls.map((c) => c.name), ["makeConversationCall", "makeCall"]);
+});
+
+test("make_conversation_call is no longer registered (merged into make_call)", () => {
+  const h = harness();
+  assert.throws(() => h.describe("make_conversation_call"));
+});
+
+test("agent language is restricted to the API's supported codes", async () => {
+  const h = harness({
+    createAgent: async (p) => ({ id: "a", name: "n", voiceMode: "webhook", voice: "v", modelTier: "balanced", ...p }),
+    updateAgent: async (id, p) => ({ id, name: "n", voiceMode: "webhook", voice: "v", modelTier: "balanced", ...p }),
+  });
+  for (const tool of ["create_agent", "update_agent"]) {
+    const base = tool === "create_agent" ? { name: "n", voice_mode: "webhook" } : { agent_id: "a" };
+    await assert.rejects(() => h.call(tool, { ...base, language: "en" }), undefined, `${tool} rejects a bare language code`);
+    await assert.rejects(() => h.call(tool, { ...base, language: "klingon" }), undefined, `${tool} rejects an unknown code`);
+    const ok = await h.call(tool, { ...base, language: "es-419" });
+    assert.notEqual(ok.isError, true, `${tool} accepts a supported code`);
+    const sent = h.calls.at(-1).args[tool === "create_agent" ? 0 : 1];
+    assert.equal(sent.language, "es-419", `${tool} forwards the language to the API`);
+  }
 });

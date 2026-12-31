@@ -100,11 +100,11 @@ const instructionsFor = (watchMessages: boolean): string => [
         "notification, read the message with get_messages."
       : ""),
   "",
-  "Calling: make_conversation_call is the simplest way to place an automated call — the built-in " +
-    "AI pursues a topic you give it and returns the transcript, with no webhook needed. make_call " +
-    "is for webhook-driven flows you control. Greetings and topics are sent to the API as you " +
-    "provide them; you are responsible for any AI self-identification your use case or jurisdiction " +
-    "requires.",
+  "Calling: make_call places an outbound call. Give it a topic and the built-in AI holds the " +
+    "conversation on its own, with no webhook needed (the simplest way to place an automated call); " +
+    "omit topic for a webhook-driven call your backend controls. Use get_call for the transcript. " +
+    "Greetings and topics are sent to the API as you provide them; you are responsible for any AI " +
+    "self-identification your use case or jurisdiction requires.",
   "",
   "Billing and irreversible actions: buy_number, calls, and messages are billed per use. " +
     "delete_agent and manage_contact with action=delete cannot be undone (delete needs confirm=true). " +
@@ -185,7 +185,6 @@ const TOOL_META: Record<string, ToolMeta> = {
   get_call: { title: "Get Call", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   end_call: { title: "End Call", readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   make_call: { title: "Make Call", readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-  make_conversation_call: { title: "Make AI Conversation Call", readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   list_agents: { title: "List Agents", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   create_agent: { title: "Create Agent", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   update_agent: { title: "Update Agent", readOnlyHint: false, destructiveHint: true, openWorldHint: false },
