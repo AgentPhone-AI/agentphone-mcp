@@ -418,7 +418,7 @@ test("call tools forward recording/variables/model-tier/screening controls (#204
     const h = harness(makeStub(stub));
     const args = {
       agent_id: "agt_1", to_number: "+14155550123",
-      disable_recording: true, variables: { customerName: "Sam" }, model_tier: "max",
+      disable_recording: true, wait_on_hold: true, variables: { customerName: "Sam" }, model_tier: "max",
       call_screening_identity: "Acme", call_screening_purpose: "reminder",
       confirm: true,
       ...(tool === "make_conversation_call" ? { topic: "x" } : {}),
@@ -426,10 +426,24 @@ test("call tools forward recording/variables/model-tier/screening controls (#204
     const r = await h.call(tool, args);
     assert.equal(r.isError, undefined, `${tool} errored`);
     assert.equal(body.disableRecording, true, `${tool}: disableRecording`);
+    assert.equal(body.waitOnHold, true, `${tool}: waitOnHold`);
     assert.deepEqual(body.variables, { customerName: "Sam" }, `${tool}: variables`);
     assert.equal(body.modelTier, "max", `${tool}: modelTier`);
     assert.equal(body.callScreeningIdentity, "Acme", `${tool}: callScreeningIdentity`);
     assert.equal(body.callScreeningPurpose, "reminder", `${tool}: callScreeningPurpose`);
+  }
+});
+
+test("call previews mention waiting on hold only when it is set, and keep the greeting text", async () => {
+  for (const tool of ["make_call", "make_conversation_call"]) {
+    const h = harness(makeStub({}));
+    const args = { agent_id: "agt_1", to_number: "+14155550123", initial_greeting: "Hello", ...(tool === "make_conversation_call" ? { topic: "x" } : {}) };
+    const on = (await h.call(tool, { ...args, wait_on_hold: true })).content[0].text;
+    assert.match(on, /If put on hold, the agent stays quiet/, tool);
+    assert.doesNotMatch(on, /waits silently for the person to speak first/, tool);
+    if (tool === "make_call") assert.match(on, /opens with: "Hello"/);
+    const off = (await h.call(tool, args)).content[0].text;
+    assert.doesNotMatch(off, /put on hold/, tool);
   }
 });
 
@@ -439,7 +453,7 @@ test("call tools omit unset controls so backend defaults stand (#204)", async ()
   await h.call("make_call", { agent_id: "agt_1", to_number: "+14155550123", confirm: true });
   // buildCallControls passes an object of all-undefined fields; applyCallControls
   // forwards none of them.
-  for (const k of ["disableRecording", "variables", "modelTier", "callScreeningIdentity", "callScreeningPurpose"]) {
+  for (const k of ["disableRecording", "waitOnHold", "variables", "modelTier", "callScreeningIdentity", "callScreeningPurpose"]) {
     assert.equal(body[k], undefined, `unset ${k} must not be forwarded`);
   }
 });

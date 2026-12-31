@@ -85,9 +85,11 @@ type WebhookTestResult = {
 };
 
 // Optional per-call controls accepted by POST /v1/calls (CreateOutboundCallRequest):
-// recording choice, dynamic variables, a model-tier override, and call-screening.
+// recording choice, waiting on hold, dynamic variables, a model-tier override, and
+// call-screening.
 export type CallControls = {
   disableRecording?: boolean;
+  waitOnHold?: boolean;
   variables?: Record<string, string>;
   modelTier?: string;
   callScreeningIdentity?: string;
@@ -99,6 +101,7 @@ export type CallControls = {
 function applyCallControls(body: Record<string, unknown>, opts?: CallControls): void {
   if (!opts) return;
   if (opts.disableRecording !== undefined) body.disableRecording = opts.disableRecording;
+  if (opts.waitOnHold !== undefined) body.waitOnHold = opts.waitOnHold;
   if (opts.variables !== undefined) body.variables = opts.variables;
   if (opts.modelTier !== undefined) body.modelTier = opts.modelTier;
   if (opts.callScreeningIdentity !== undefined) body.callScreeningIdentity = opts.callScreeningIdentity;
