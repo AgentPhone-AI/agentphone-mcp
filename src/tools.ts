@@ -215,6 +215,14 @@ function callControlInputs() {
       .boolean()
       .optional()
       .describe("Set true to disable call recording for this call. If omitted, the account/agent default applies."),
+    wait_on_hold: z
+      .boolean()
+      .optional()
+      .describe(
+        "Set true when the call may be put on hold, such as calling a business support line and waiting " +
+          "for a person. The agent stays quiet until someone speaks instead of checking in during silence " +
+          "and hanging up. The call still ends after the agent's max_silence_ms of continuous silence."
+      ),
     variables: z
       .record(z.string(), z.string())
       .optional()
@@ -238,6 +246,7 @@ function callControlInputs() {
 // unset fields undefined so they are not forwarded.
 function buildCallControls(args: {
   disable_recording?: boolean;
+  wait_on_hold?: boolean;
   variables?: Record<string, string>;
   model_tier?: string;
   call_screening_identity?: string;
@@ -245,6 +254,7 @@ function buildCallControls(args: {
 }) {
   return {
     disableRecording: args.disable_recording,
+    waitOnHold: args.wait_on_hold,
     variables: args.variables,
     modelTier: args.model_tier,
     callScreeningIdentity: args.call_screening_identity,

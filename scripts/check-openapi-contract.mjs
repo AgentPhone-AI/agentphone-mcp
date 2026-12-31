@@ -96,7 +96,7 @@ function itemProps(spec, schemaName, arrayField = "data") {
     // including the per-call controls added in tasks#204.
     for (const f of [
       "agentId", "toNumber", "initialGreeting", "fromNumberId", "voice", "systemPrompt",
-      "disableRecording", "variables", "modelTier", "callScreeningIdentity", "callScreeningPurpose",
+      "disableRecording", "waitOnHold", "variables", "modelTier", "callScreeningIdentity", "callScreeningPurpose",
     ]) {
       require$(f in cp, `CreateOutboundCallRequest (${reqName}) missing ${f} (sent by the client)`);
     }
