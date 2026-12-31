@@ -242,6 +242,12 @@ function callControlInputs() {
   };
 }
 
+// Preview line for wait_on_hold. Separate from the greeting text because the
+// opening greeting is still spoken; only silence later in the call changes.
+function holdNote(waitOnHold?: boolean): string {
+  return waitOnHold ? " If put on hold, the agent stays quiet and waits until someone speaks." : "";
+}
+
 // Map the snake_case tool inputs to the API client's CallControls shape, leaving
 // unset fields undefined so they are not forwarded.
 function buildCallControls(args: {
@@ -1515,7 +1521,8 @@ export function registerTools(
             `${from_number_id ? ` from number ${from_number_id}` : agent_id ? ` using agent ${agent_id}` : ""}. ` +
             (wait_for_speaker || initial_greeting === ""
               ? "The call waits silently for the person to speak first."
-              : initial_greeting ? `The call opens with: "${initial_greeting}"` : "Your webhook drives what the agent says.")
+              : initial_greeting ? `The call opens with: "${initial_greeting}"` : "Your webhook drives what the agent says.") +
+            holdNote(controls.wait_on_hold)
         );
       }
 
@@ -1592,7 +1599,8 @@ export function registerTools(
           `This will place an autonomous AI phone call to ${to_number}` +
             `${from_number_id ? ` from number ${from_number_id}` : agent_id ? ` using agent ${agent_id}` : ""}, ` +
             `where the assistant will hold a conversation about: "${topic}".` +
-            (wait_for_speaker || initial_greeting === "" ? " The call waits silently for the person to speak first." : "")
+            (wait_for_speaker || initial_greeting === "" ? " The call waits silently for the person to speak first." : "") +
+            holdNote(controls.wait_on_hold)
         );
       }
 

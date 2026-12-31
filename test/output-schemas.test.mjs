@@ -434,6 +434,19 @@ test("call tools forward recording/variables/model-tier/screening controls (#204
   }
 });
 
+test("call previews mention waiting on hold only when it is set, and keep the greeting text", async () => {
+  for (const tool of ["make_call", "make_conversation_call"]) {
+    const h = harness(makeStub({}));
+    const args = { agent_id: "agt_1", to_number: "+14155550123", initial_greeting: "Hello", ...(tool === "make_conversation_call" ? { topic: "x" } : {}) };
+    const on = (await h.call(tool, { ...args, wait_on_hold: true })).content[0].text;
+    assert.match(on, /If put on hold, the agent stays quiet/, tool);
+    assert.doesNotMatch(on, /waits silently for the person to speak first/, tool);
+    if (tool === "make_call") assert.match(on, /opens with: "Hello"/);
+    const off = (await h.call(tool, args)).content[0].text;
+    assert.doesNotMatch(off, /put on hold/, tool);
+  }
+});
+
 test("call tools omit unset controls so backend defaults stand (#204)", async () => {
   let body = "unset";
   const h = harness(makeStub({ makeCall: async (a, n, g, f, v, opts) => { body = opts; return { id: "c", fromNumber: "+1", toNumber: "+2", direction: "outbound", status: "ringing", startedAt: "t", retellCallId: null }; } }));
