@@ -648,6 +648,10 @@ test("tools/list is identical across HTTP and stdio transports (tasks#202)", asy
   // Spot-check the specific hints the audit corrected: overwriting updates and
   // webhook replacement are destructive; test_webhook is not idempotent.
   assert.equal(httpTools.update_agent.annotations.destructiveHint, true);
+  // Adding a contact can't destroy anything, so it must not trigger destructive
+  // confirmations; update/delete stay on manage_contact, which is destructive (#58).
+  assert.equal(httpTools.create_contact.annotations.destructiveHint, false);
+  assert.equal(httpTools.manage_contact.annotations.destructiveHint, true);
   assert.equal(httpTools.set_webhook.annotations.destructiveHint, true);
   // update_webhook overwrites the stored event list/limit/timeout (an empty
   // events array clears every subscription), so it is destructive like set_webhook.

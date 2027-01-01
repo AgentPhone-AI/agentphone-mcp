@@ -129,7 +129,8 @@ const ARGS = {
   get_conversation_messages: { conversation_id: "conv_1" },
   update_conversation: { conversation_id: "conv_1", metadata: { a: 1 } },
   list_contacts: {},
-  manage_contact: { action: "create", phone_number: "+14155550123", name: "Jo" },
+  create_contact: { phone_number: "+14155550123", name: "Jo" },
+  manage_contact: { action: "update", contact_id: "ct_1", name: "Jo" },
   get_usage: {},
   get_webhook: {},
   set_webhook: { url: "https://example.com/hook" },
@@ -752,7 +753,7 @@ test("create_agent and update_agent forward prompt/greeting/voicemail unchanged 
 
 test("registered tools and OUTPUT_SCHEMAS are the same set (no drift)", () => {
   const registered = new Set(harness(makeStub()).names());
-  assert.equal(registered.size, 35);
+  assert.equal(registered.size, 36);
   for (const name of registered) assert.ok(OUTPUT_SCHEMAS[name], `tool ${name} has no output schema`);
   for (const name of Object.keys(OUTPUT_SCHEMAS)) assert.ok(registered.has(name), `output schema ${name} has no tool`);
 });
@@ -1052,4 +1053,22 @@ test("list_calls accepts documented phoneNumberId: null", async () => {
 test("get_call accepts documented phoneNumberId: null", async () => {
   const r = await callAndValidate("get_call", { call_id: "call_1" }, { getCall: async () => CALL_WITHOUT_PHONE_NUMBER });
   assert.equal(r.structuredContent.phoneNumberId, null);
+});
+
+test("create_contact saves a contact and is not destructive; manage_contact no longer creates (#58)", async () => {
+  let created;
+  const h = harness(makeStub({ createContact: async (p) => { created = p; return { id: "ct_1", name: p.name, phoneNumber: p.phoneNumber, email: null, notes: p.notes, createdAt: "t", updatedAt: "t" }; } }));
+  const r = await h.call("create_contact", { phone_number: "+14155550123", name: "Jo", notes: "met at expo" });
+  assert.equal(r.isError, undefined);
+  assert.deepEqual(created, { phoneNumber: "+14155550123", name: "Jo", email: undefined, notes: "met at expo" });
+  assert.ok(OUTPUT_SCHEMAS.create_contact.safeParse(r.structuredContent).success);
+
+  const bad = await h.call("create_contact", { phone_number: "4155550123", name: "Jo" });
+  assert.equal(bad.isError, true, "non-E.164 numbers are rejected before the API call");
+
+  await assert.rejects(() => h.call("manage_contact", { action: "create", phone_number: "+14155550123", name: "Jo" }));
+  await assert.rejects(() => h.call("manage_contact", { action: "update", name: "Jo" }), undefined, "contact_id is required");
+  await assert.rejects(() => h.call("manage_contact", { action: "delete", contact_id: "" }), undefined, "an empty contact_id can't preview a delete");
+  assert.equal(OUTPUT_SCHEMAS.create_contact.safeParse({}).success, false, "an empty create result is not a valid contact");
+  assert.equal(OUTPUT_SCHEMAS.create_contact.safeParse({ id: "ct_1", phoneNumber: "+1", name: "Jo", createdAt: "t", updatedAt: "t" }).success, true, "email/notes stay optional");
 });

@@ -165,7 +165,7 @@ The optional anonymous mode instead uses the configured server API key.
 - **Greetings and prompts are sent as provided.** The connector passes your greeting, topic, system prompt, opening line, and voicemail to the API as you write them, without adding wording of its own. You are responsible for any AI self-identification your use case or jurisdiction requires — put it in the greeting or the agent's instructions (e.g. a greeting that opens with "Hi, I'm Jordan's AI assistant calling to confirm your appointment").
 - **No audio is exposed.** Voice synthesis happens only inside live calls; no tool returns audio files or call recordings. (`list_voices` includes a static voice-sample `preview_audio_url`, which is a library clip, not call audio.)
 
-## All Tools (35)
+## All Tools (36)
 
 ### Account
 
@@ -206,7 +206,8 @@ If you connected a sub-account itself, the connection is scoped to it: `list_sub
 | Tool | Description |
 |------|-------------|
 | `list_contacts` | List saved contacts (address book). Filter with a `search` term. |
-| `manage_contact` | Create, update, or delete a contact (set `action`). Delete **requires `confirm=true`** (previews first; cannot be undone) |
+| `create_contact` | Save a new contact (name, phone number, optional email and notes) |
+| `manage_contact` | Update or delete a contact (set `action`). Delete **requires `confirm=true`** (previews first; cannot be undone) |
 
 ### Voice Calls
 

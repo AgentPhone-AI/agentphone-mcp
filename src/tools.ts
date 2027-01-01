@@ -2234,37 +2234,62 @@ export function registerTools(
   );
 
   server.tool(
+    "create_contact",
+    "Save a new contact (name and phone number, optionally email and notes) to the address book. " +
+      "Returns the saved contact, including its id for manage_contact.",
+    {
+      phone_number: z
+        .string()
+        .describe("The contact's phone number in full international form with country code (e.g. +14155551234)."),
+      name: z.string().min(1).describe("Contact name."),
+      email: z.string().email().optional().describe("An email address to save with the contact."),
+      notes: z.string().optional().describe("Freeform notes to store with the contact, for your reference."),
+    },
+    { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false },
+    async ({ phone_number, name, email, notes }) => {
+      const phoneErr = validateE164(phone_number);
+      if (phoneErr) return err(new Error(phoneErr));
+      try {
+        const result = await api.createContact({ phoneNumber: phone_number, name, email, notes });
+        return ok(`Contact created: ${result.name} (${result.phoneNumber}) id=${result.id}`, result);
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
+
+  server.tool(
     "manage_contact",
-    "Create, update, or delete a saved contact. Set `action` to choose the operation.\n\n" +
-      "- create: requires phone_number and name\n" +
+    "Update or delete a saved contact. Set `action` to choose the operation (use create_contact to " +
+      "add one).\n\n" +
       "- update: requires contact_id; only the fields you pass are changed\n" +
       "- delete: requires contact_id, and confirm=true — permanent and cannot be undone. Without " +
       "confirm the tool deletes nothing and returns a preview of what would be removed, so the user " +
       "can approve first.\n\n" +
-      "create and update return the saved contact (id, name, phone number, email, notes); delete " +
-      "returns a success flag.",
+      "update returns the saved contact (id, name, phone number, email, notes); delete returns a " +
+      "success flag.",
     {
       action: z
-        .enum(["create", "update", "delete"])
-        .describe("Which operation to run: create a new contact, update an existing one, or delete one (delete is permanent and needs confirm=true)."),
+        .enum(["update", "delete"])
+        .describe("Which operation to run: update an existing contact, or delete one (delete is permanent and needs confirm=true)."),
       contact_id: z
         .string()
-        .optional()
-        .describe("ID of the contact to act on, from list_contacts. Required for 'update' and 'delete'."),
+        .min(1)
+        .describe("ID of the contact to act on, from list_contacts or create_contact."),
       phone_number: z
         .string()
         .optional()
-        .describe("The contact's phone number in full international form with country code (e.g. +14155551234). Required for 'create'."),
-      name: z.string().optional().describe("Contact name. Required for 'create'."),
-      email: z.string().email().optional().describe("An email address to save with the contact."),
-      notes: z.string().optional().describe("Freeform notes to store with the contact, for your reference."),
+        .describe("update only: a new phone number in full international form with country code (e.g. +14155551234)."),
+      name: z.string().optional().describe("update only: a new contact name."),
+      email: z.string().email().optional().describe("update only: a new email address."),
+      notes: z.string().optional().describe("update only: new freeform notes (replaces the existing notes)."),
       confirm: z
         .boolean()
         .default(false)
         .describe(
           "Required for action='delete': must be true to actually delete. When false (the default), " +
-            "a delete only previews what would be removed and deletes nothing. Ignored for create and " +
-            "update. Get the user's explicit go-ahead, then call again with the same arguments plus confirm=true."
+            "a delete only previews what would be removed and deletes nothing. Ignored for update. " +
+            "Get the user's explicit go-ahead, then call again with the same arguments plus confirm=true."
         ),
     },
     { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false },
@@ -2274,16 +2299,7 @@ export function registerTools(
         if (phoneErr) return err(new Error(phoneErr));
       }
       try {
-        if (action === "create") {
-          if (!phone_number || !name) {
-            return err(new Error("create requires both phone_number and name."));
-          }
-          const result = await api.createContact({ phoneNumber: phone_number, name, email, notes });
-          return ok(`Contact created: ${result.name} (${result.phoneNumber}) id=${result.id}`, result);
-        }
-
         if (action === "update") {
-          if (!contact_id) return err(new Error("update requires contact_id."));
           const params: { phoneNumber?: string; name?: string; email?: string; notes?: string } = {};
           if (phone_number !== undefined) params.phoneNumber = phone_number;
           if (name !== undefined) params.name = name;
@@ -2294,7 +2310,6 @@ export function registerTools(
         }
 
         // action === "delete" — permanent, so gated behind an explicit confirm.
-        if (!contact_id) return err(new Error("delete requires contact_id."));
         if (!confirm) {
           return ok(
             `This will PERMANENTLY delete contact ${contact_id} (its saved name, phone number, email, ` +
