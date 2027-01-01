@@ -245,14 +245,6 @@ export class AgentPhoneAPI {
     }>("POST", "/v1/numbers", { country, agentId, areaCode }, BUY_NUMBER_TIMEOUT_MS);
   }
 
-  async releaseNumber(numberId: string) {
-    return this.request<{
-      success: boolean;
-      phoneNumber: string;
-      status: string;
-    }>("DELETE", `/v1/numbers/${pathSegment(numberId)}`);
-  }
-
   // --- SMS / Messages ---
 
   async getMessages(
