@@ -167,6 +167,9 @@ const messageEntry = z
     toNumber: z.string().optional().describe("Recipient number (conversation shape)."),
     body: z.string().optional().describe("Message text."),
     direction: z.string().optional().describe("'inbound' or 'outbound'."),
+    status: z.string().nullable().optional().describe("Delivery state, e.g. sent, delivered or failed ('received' for inbound), or null."),
+    failureReason: z.string().nullable().optional().describe("Why delivery failed, or null."),
+    errorCode: z.string().nullable().optional().describe("Machine-readable failure code (conversation shape), or null."),
     receivedAt: z.string().optional().describe("When the message was sent/received (ISO 8601)."),
   })
   .passthrough()
