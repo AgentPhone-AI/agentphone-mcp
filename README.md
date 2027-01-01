@@ -186,7 +186,7 @@ If you connected a sub-account itself, the connection is scoped to it: `list_sub
 | Tool | Description |
 |------|-------------|
 | `list_numbers` | List all phone numbers in your account |
-| `buy_number` | Purchase a new phone number with optional `area_code` and `agent_id` |
+| `buy_number` | Purchase a new phone number with optional `area_code` and `agent_id`. Requires `confirm=true` |
 
 ### SMS
 
