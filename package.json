@@ -48,10 +48,10 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "comment:dependencies": "Intentionally empty. The published bin is the bundled dist/index.js (see scripts/bundle.mjs), which inlines the stdio runtime deps, so `npx agentphone-mcp` installs nothing and starts cold in <1s. mcp-use + hono are HTTP-only (dynamic import) and live in devDependencies; the Docker self-host image provides them at runtime.",
+  "comment:overrides": "Why these overrides exist: @hono/node-server, hono, and posthog-js are exact pins that replace vulnerable transitive versions pinned by mcp-use and its HTTP/inspector tooling. @modelcontextprotocol/sdk (a caret range) pulls mcp-use's nested copy from 1.26.0 up to match the direct devDependency; zod (a caret range) pulls the nested 4.3.5 copies pinned by @mcp-use/cli and @mcp-use/inspector up to match its direct devDependency so one patched copy is installed. Exact pins can also hold back newer patches: re-check after every mcp-use or @mcp-use/* upgrade, and drop each override once the owning package raises its own spec to the same or newer version. @modelcontextprotocol/sdk, zod, and hono mirror direct devDependencies and must be bumped together with them or npm install fails with EOVERRIDE. Remaining npm audit findings in the mcp-use stack are separate work.",
   "dependencies": {},
   "overrides": {
     "@hono/node-server": "1.19.15",
-    "esbuild": "0.28.1",
     "hono": "4.12.34",
     "posthog-js": "1.379.1",
     "@modelcontextprotocol/sdk": "^1.32.0",
